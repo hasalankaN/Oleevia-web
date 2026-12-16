@@ -1,7 +1,0 @@
-{
-  "version": 3,
-  "sources": [],
-  "sections": [
-    {"offset": {"line": 7, "column": 0}, "map": {"version":3,"sources":["file://C%3A/Users/User/Documents/GitHub/Oleevia-web/components/admin/AdminDashboardView.tsx"],"sourcesContent":["\"use client\";\n\nimport React from \"react\";\n\nimport Link from \"next/link\";\n\nexport function AdminDashboardView() {\n  return (\n    <div className=\"flex min-h-[calc(100vh-4rem)] items-center justify-center p-6\">\n      <div className=\"rounded-xl border border-border bg-card px-10 py-8 text-center shadow-sm space-y-4\">\n        <h1 className=\"text-3xl font-semibold tracking-tight text-foreground\">\n          Hello Admin\n        </h1>\n        <div>\n          <Link\n            href=\"/customer\"\n            className=\"inline-flex items-center rounded-md border border-border px-4 py-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors\"\n          >\n            View Customer Storefront\n          </Link>\n        </div>\n      </div>\n    </div>\n  );\n}\n\n"],"names":[],"mappings":";;;;AAIA;AAJA;;;AAMO,SAAS;IACd,qBACE,6LAAC;QAAI,WAAU;kBACb,cAAA,6LAAC;YAAI,WAAU;;8BACb,6LAAC;oBAAG,WAAU;8BAAwD;;;;;;8BAGtE,6LAAC;8BACC,cAAA,6LAAC,+JAAA,CAAA,UAAI;wBACH,MAAK;wBACL,WAAU;kCACX;;;;;;;;;;;;;;;;;;;;;;AAOX;KAlBgB"}},
-    {"offset": {"line": 62, "column": 0}, "map": {"version":3,"sources":[],"names":[],"mappings":"A"}}]
-}

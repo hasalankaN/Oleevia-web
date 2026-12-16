@@ -1,13 +1,19 @@
 {
+  "/_not-found/page": "app/_not-found/page.js",
   "/page": "app/page.js",
-  "/(main)/customer/collections/page": "app/(main)/customer/collections/page.js",
-  "/(main)/customer/our-story/page": "app/(main)/customer/our-story/page.js",
-  "/(main)/customer/new-arrivals/page": "app/(main)/customer/new-arrivals/page.js",
-  "/(main)/customer/account/page": "app/(main)/customer/account/page.js",
-  "/(main)/customer/bag/page": "app/(main)/customer/bag/page.js",
-  "/(main)/customer/orders/page": "app/(main)/customer/orders/page.js",
-  "/(main)/admin/page": "app/(main)/admin/page.js",
   "/(main)/admin/dashboard/page": "app/(main)/admin/dashboard/page.js",
+  "/(main)/admin/products/page": "app/(main)/admin/products/page.js",
+  "/(main)/customer/account/page": "app/(main)/customer/account/page.js",
+  "/(main)/admin/page": "app/(main)/admin/page.js",
+  "/(main)/admin/orders/page": "app/(main)/admin/orders/page.js",
+  "/(main)/customer/bag/page": "app/(main)/customer/bag/page.js",
+  "/(main)/customer/lookbook/page": "app/(main)/customer/lookbook/page.js",
+  "/(main)/customer/collections/page": "app/(main)/customer/collections/page.js",
   "/(main)/admin/categories/page": "app/(main)/admin/categories/page.js",
-  "/(main)/admin/products/page": "app/(main)/admin/products/page.js"
+  "/(main)/customer/new-arrivals/page": "app/(main)/customer/new-arrivals/page.js",
+  "/(main)/customer/products/[id]/page": "app/(main)/customer/products/[id]/page.js",
+  "/(main)/customer/wishlist/page": "app/(main)/customer/wishlist/page.js",
+  "/(main)/customer/our-story/page": "app/(main)/customer/our-story/page.js",
+  "/(main)/customer/page": "app/(main)/customer/page.js",
+  "/(main)/customer/orders/page": "app/(main)/customer/orders/page.js"
 }
