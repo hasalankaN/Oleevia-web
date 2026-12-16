@@ -81,6 +81,22 @@ export function StoreFooter() {
                   Saved Wishlist
                 </Link>
               </li>
+              <li>
+                <Link
+                  href="/customer/orders"
+                  className="hover:text-white transition"
+                >
+                  Track My Order
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/customer/account"
+                  className="hover:text-white transition"
+                >
+                  Customer Account
+                </Link>
+              </li>
             </ul>
           </div>
 

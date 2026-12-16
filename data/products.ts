@@ -1,10 +1,59 @@
-import type { Product, ProductSize, StoryHighlight } from "@/types/product";
+import type {
+  CategoryItem,
+  CustomerAccount,
+  Order,
+  OrderStatus,
+  Product,
+  ProductSize,
+  StoryHighlight,
+} from "@/types/product";
 
 export const PRODUCT_SIZES: ProductSize[] = ["XS", "S", "M", "L"];
+
+export const ORDER_STATUS_STEPS: OrderStatus[] = [
+  "Order Placed",
+  "Atelier Tailoring",
+  "Packaging & QC",
+  "Dispatched",
+  "Delivered",
+];
 
 export const SHIPPING_THRESHOLD_USD = 150;
 
 export const LKR_EXCHANGE_RATE = 300;
+
+export const INITIAL_CATEGORIES: CategoryItem[] = [
+  {
+    id: "cat-evening",
+    name: "Evening",
+    slug: "evening",
+    tag: "01 / Soirée",
+    subtitle: "Floor-grazing satins & silk velvets crafted for candlelit soirées.",
+    image:
+      "https://images.unsplash.com/photo-1566174053879-31528523f8ae?auto=format&fit=crop&w=800&q=85",
+    featured: true,
+  },
+  {
+    id: "cat-dresses",
+    name: "Dresses",
+    slug: "dresses",
+    tag: "02 / Signature",
+    subtitle: "Fluid bias-cut midis & bow-back dresses for effortless poise.",
+    image:
+      "https://images.unsplash.com/photo-1539008835657-9e8e9680c956?auto=format&fit=crop&w=800&q=85",
+    featured: true,
+  },
+  {
+    id: "cat-silk-sets",
+    name: "Silk Sets",
+    slug: "silk-sets",
+    tag: "03 / Resort",
+    subtitle: "Breathable Belgian linen & washed sand-silk separates.",
+    image:
+      "https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=800&q=85",
+    featured: true,
+  },
+];
 
 export const PRODUCTS: Product[] = [
   {
@@ -165,8 +214,7 @@ export const STORY_HIGHLIGHTS: StoryHighlight[] = [
     id: "dresses",
     label: "Dresses",
     title: "Everyday Dresses",
-    caption:
-      "Effortless A-line midis crafted with delicate shoulder ties.",
+    caption: "Effortless A-line midis crafted with delicate shoulder ties.",
     image:
       "https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=700&q=85",
     thumb:
@@ -187,3 +235,118 @@ export const STORY_HIGHLIGHTS: StoryHighlight[] = [
   },
 ];
 
+export const DEMO_CUSTOMERS: CustomerAccount[] = [
+  {
+    id: "cust-amaya",
+    name: "Amaya Perera",
+    email: "amaya@oleeviya.com",
+    phone: "+94 77 482 1903",
+    address: "42 Ward Place, Cinnamon Gardens, Colombo 07",
+  },
+];
+
+export const INITIAL_ORDERS: Order[] = [
+  {
+    id: "OLV-2026-1042",
+    customerName: "Amaya Perera",
+    customerEmail: "amaya@oleeviya.com",
+    phone: "+94 77 482 1903",
+    shippingAddress: "42 Ward Place, Cinnamon Gardens, Colombo 07",
+    items: [
+      { ...PRODUCTS[0], size: "S", qty: 1 },
+      { ...PRODUCTS[2], size: "M", qty: 1 },
+    ],
+    totalUSD: 340,
+    status: "Dispatched",
+    trackingCode: "OLV-EXP-88421",
+    estimatedDelivery: "Dec 18, 2026",
+    createdAt: "2026-12-14 10:25 AM",
+    timeline: [
+      {
+        status: "Order Placed",
+        note: "Boutique parcel order confirmed.",
+        timestamp: "Dec 14, 10:25 AM",
+      },
+      {
+        status: "Atelier Tailoring",
+        note: "Silk seams & ribbon finishes inspected.",
+        timestamp: "Dec 14, 04:10 PM",
+      },
+      {
+        status: "Packaging & QC",
+        note: "Wrapped in signature blush silk tissue.",
+        timestamp: "Dec 15, 11:00 AM",
+      },
+      {
+        status: "Dispatched",
+        note: "Handed over to Colombo Express Courier.",
+        timestamp: "Dec 16, 09:15 AM",
+      },
+    ],
+  },
+  {
+    id: "OLV-2026-1039",
+    customerName: "Amaya Perera",
+    customerEmail: "amaya@oleeviya.com",
+    phone: "+94 77 482 1903",
+    shippingAddress: "42 Ward Place, Cinnamon Gardens, Colombo 07",
+    items: [{ ...PRODUCTS[1], size: "S", qty: 1 }],
+    totalUSD: 260,
+    status: "Delivered",
+    trackingCode: "OLV-EXP-87910",
+    estimatedDelivery: "Dec 10, 2026",
+    createdAt: "2026-12-06 03:40 PM",
+    timeline: [
+      {
+        status: "Order Placed",
+        note: "Boutique parcel order confirmed.",
+        timestamp: "Dec 06, 03:40 PM",
+      },
+      {
+        status: "Atelier Tailoring",
+        note: "Final pressing and quality check completed.",
+        timestamp: "Dec 07, 01:20 PM",
+      },
+      {
+        status: "Packaging & QC",
+        note: "Prepared in gift box.",
+        timestamp: "Dec 08, 09:45 AM",
+      },
+      {
+        status: "Dispatched",
+        note: "Out for delivery.",
+        timestamp: "Dec 09, 08:30 AM",
+      },
+      {
+        status: "Delivered",
+        note: "Signed & delivered to recipient.",
+        timestamp: "Dec 10, 02:15 PM",
+      },
+    ],
+  },
+  {
+    id: "OLV-2026-1045",
+    customerName: "Nethmi Jayawardena",
+    customerEmail: "nethmi.j@example.com",
+    phone: "+94 71 290 5541",
+    shippingAddress: "18 Flower Road, Colombo 03",
+    items: [{ ...PRODUCTS[4], size: "M", qty: 1 }],
+    totalUSD: 210,
+    status: "Atelier Tailoring",
+    trackingCode: "Pending Dispatch",
+    estimatedDelivery: "Dec 20, 2026",
+    createdAt: "2026-12-16 09:10 AM",
+    timeline: [
+      {
+        status: "Order Placed",
+        note: "Boutique parcel order confirmed.",
+        timestamp: "Dec 16, 09:10 AM",
+      },
+      {
+        status: "Atelier Tailoring",
+        note: "Garment assigned to tailoring studio.",
+        timestamp: "Dec 16, 11:30 AM",
+      },
+    ],
+  },
+];

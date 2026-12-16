@@ -1,10 +1,27 @@
-export type ProductCategory = "Dresses" | "Silk Sets" | "Evening";
+export type ProductCategory = string;
 
-export type CategoryFilter = "All" | ProductCategory;
+export type CategoryFilter = "All" | string;
 
 export type ProductSize = "XS" | "S" | "M" | "L";
 
 export type CurrencyCode = "USD" | "LKR";
+
+export type OrderStatus =
+  | "Order Placed"
+  | "Atelier Tailoring"
+  | "Packaging & QC"
+  | "Dispatched"
+  | "Delivered";
+
+export interface CategoryItem {
+  id: string;
+  name: string;
+  slug: string;
+  tag: string;
+  subtitle: string;
+  image: string;
+  featured: boolean;
+}
 
 export interface Product {
   id: number;
@@ -32,4 +49,33 @@ export interface StoryHighlight {
   image: string;
   thumb: string;
   targetCategory: CategoryFilter;
+}
+
+export interface CustomerAccount {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+}
+
+export interface OrderTimelineEntry {
+  status: OrderStatus;
+  note: string;
+  timestamp: string;
+}
+
+export interface Order {
+  id: string;
+  customerName: string;
+  customerEmail: string;
+  phone: string;
+  shippingAddress: string;
+  items: CartItem[];
+  totalUSD: number;
+  status: OrderStatus;
+  trackingCode: string;
+  estimatedDelivery: string;
+  createdAt: string;
+  timeline: OrderTimelineEntry[];
 }

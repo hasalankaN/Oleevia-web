@@ -1,8 +1,7 @@
 import React from "react";
 
-import { OleeviaStorefront } from "@/components/customer/OleeviaStorefront";
+import { CustomerHomePage } from "@/components/customer/pages/CustomerHomePage";
 
 export default function CustomerPage() {
-  return <OleeviaStorefront />;
+  return <CustomerHomePage />;
 }
-

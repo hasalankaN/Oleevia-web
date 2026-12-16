@@ -1,8 +1,12 @@
 import React from "react";
 
-import { OleeviaStorefront } from "@/components/customer/OleeviaStorefront";
+import { CustomerLayoutShell } from "@/components/customer/layout/CustomerLayoutShell";
+import { CustomerHomePage } from "@/components/customer/pages/CustomerHomePage";
 
 export default function HomePage() {
-  return <OleeviaStorefront />;
+  return (
+    <CustomerLayoutShell>
+      <CustomerHomePage />
+    </CustomerLayoutShell>
+  );
 }
-

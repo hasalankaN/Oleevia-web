@@ -25,6 +25,8 @@ export function StoreNavbar() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
+  const categories = useStorefrontStore((s) => s.categories);
+  const customerUser = useStorefrontStore((s) => s.customerUser);
   const searchQuery = useStorefrontStore((s) => s.searchQuery);
   const setSearchQuery = useStorefrontStore((s) => s.setSearchQuery);
   const setActiveCategory = useStorefrontStore((s) => s.setActiveCategory);
@@ -138,7 +140,7 @@ export function StoreNavbar() {
             <BrandLogo variant="navbar" />
           </Link>
 
-          {/* Right: Currency, Admin, Search, Wishlist, Bag */}
+          {/* Right: Currency, Search, Wishlist, Bag */}
           <div className="flex items-center justify-end space-x-1 sm:space-x-3 flex-1">
             <button
               onClick={toggleCurrency}
@@ -147,13 +149,6 @@ export function StoreNavbar() {
             >
               {currency === "USD" ? "USD $" : "LKR Rs"}
             </button>
-
-            <Link
-              href="/admin/dashboard"
-              className="hidden md:inline-flex text-[10px] uppercase tracking-[0.2em] font-medium text-burgundy/75 hover:text-burgundy px-2.5 py-1.5 rounded-full border border-burgundy/15 hover:border-burgundy/40 transition"
-            >
-              Admin
-            </Link>
 
             <button
               onClick={handleToggleSearch}
@@ -196,6 +191,31 @@ export function StoreNavbar() {
                 </span>
               )}
             </button>
+
+            <Link
+              href={customerUser ? "/customer/orders" : "/customer/account"}
+              aria-label={
+                customerUser ? "My Orders & Account" : "Account & Order Tracking"
+              }
+              className="relative p-2 sm:p-2.5 rounded-full text-burgundy hover:bg-burgundy/5 active:scale-95 transition"
+            >
+              <svg
+                className="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                viewBox="0 0 24 24"
+              >
+                <circle cx="12" cy="8" r="4" />
+                <path
+                  strokeLinecap="round"
+                  d="M5 20a7 7 0 0114 0"
+                />
+              </svg>
+              {customerUser && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-burgundy" />
+              )}
+            </Link>
 
             <button
               onClick={openCart}
@@ -303,24 +323,15 @@ export function StoreNavbar() {
                 >
                   New Arrivals
                 </button>
-                <button
-                  onClick={() => handleCategoryRoute("Dresses")}
-                  className="text-left hover:italic transition"
-                >
-                  Silk &amp; Poplin Dresses
-                </button>
-                <button
-                  onClick={() => handleCategoryRoute("Evening")}
-                  className="text-left hover:italic transition"
-                >
-                  Evening Elegance
-                </button>
-                <button
-                  onClick={() => handleCategoryRoute("Silk Sets")}
-                  className="text-left hover:italic transition"
-                >
-                  Linen &amp; Silk Sets
-                </button>
+                {categories.map((cat) => (
+                  <button
+                    key={cat.id}
+                    onClick={() => handleCategoryRoute(cat.name)}
+                    className="text-left hover:italic transition"
+                  >
+                    {cat.name}
+                  </button>
+                ))}
                 <Link
                   href="/customer/collections"
                   onClick={() => setIsDrawerOpen(false)}
@@ -350,18 +361,27 @@ export function StoreNavbar() {
                   Saved Wishlist ({wishlistIds.length})
                 </Link>
                 <Link
+                  href="/customer/orders"
+                  onClick={() => setIsDrawerOpen(false)}
+                  className="hover:italic transition"
+                >
+                  Track My Order
+                </Link>
+                <Link
+                  href="/customer/account"
+                  onClick={() => setIsDrawerOpen(false)}
+                  className="hover:italic transition"
+                >
+                  {customerUser
+                    ? `Account (${customerUser.name})`
+                    : "Account / Sign In"}
+                </Link>
+                <Link
                   href="/customer/bag"
                   onClick={() => setIsDrawerOpen(false)}
                   className="hover:italic transition"
                 >
                   Shopping Bag ({totalCartItems})
-                </Link>
-                <Link
-                  href="/admin/dashboard"
-                  onClick={() => setIsDrawerOpen(false)}
-                  className="hover:italic transition text-xl pt-3 border-t border-burgundy/15"
-                >
-                  Admin Dashboard
                 </Link>
               </nav>
 

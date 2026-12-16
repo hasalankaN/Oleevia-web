@@ -5,9 +5,18 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { LayoutDashboard, Menu, Store, X } from "lucide-react";
+import {
+  FolderKanban,
+  LayoutDashboard,
+  Menu,
+  Package,
+  ShoppingBag,
+  Store,
+  X,
+} from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { StoreToast } from "@/components/shared/StoreToast";
 
 interface AdminLayoutClientProps {
   children: React.ReactNode;
@@ -25,6 +34,24 @@ export function AdminLayoutClient({ children }: AdminLayoutClientProps) {
       active: pathname === "/admin/dashboard" || pathname === "/admin",
     },
     {
+      label: "Categories",
+      href: "/admin/categories",
+      icon: FolderKanban,
+      active: pathname === "/admin/categories",
+    },
+    {
+      label: "Products",
+      href: "/admin/products",
+      icon: ShoppingBag,
+      active: pathname === "/admin/products",
+    },
+    {
+      label: "Orders",
+      href: "/admin/orders",
+      icon: Package,
+      active: pathname === "/admin/orders",
+    },
+    {
       label: "Customer Storefront",
       href: "/customer",
       icon: Store,
@@ -33,10 +60,10 @@ export function AdminLayoutClient({ children }: AdminLayoutClientProps) {
   ];
 
   return (
-    <div className="fixed inset-0 flex w-full overflow-hidden bg-background text-foreground">
+    <div className="oleevia-storefront fixed inset-0 flex w-full overflow-hidden bg-blush-50 text-burgundy">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-border bg-card lg:flex lg:flex-col">
-        <div className="flex h-16 items-center border-b border-border px-6">
+      <aside className="hidden w-64 shrink-0 border-r border-burgundy/10 bg-blush-100/60 lg:flex lg:flex-col">
+        <div className="flex h-16 items-center border-b border-burgundy/10 px-6">
           <Link
             href="/admin/dashboard"
             className="flex items-center gap-2.5 font-semibold"
@@ -44,13 +71,13 @@ export function AdminLayoutClient({ children }: AdminLayoutClientProps) {
             <span className="font-serif text-2xl tracking-tight text-burgundy">
               Oleeviya
             </span>
-            <span className="rounded-full bg-blush-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-burgundy">
+            <span className="rounded-full bg-burgundy px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-blush-100">
               Admin
             </span>
           </Link>
         </div>
 
-        <nav className="flex-1 space-y-1 p-4">
+        <nav className="flex-1 space-y-1.5 p-4">
           {navItems.map((item) => {
             const Icon = item.icon;
 
@@ -59,10 +86,10 @@ export function AdminLayoutClient({ children }: AdminLayoutClientProps) {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                  "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors",
                   item.active
-                    ? "bg-blush-100 text-burgundy"
-                    : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                    ? "bg-burgundy text-blush-100 shadow-sm"
+                    : "text-burgundy/75 hover:bg-blush-100 hover:text-burgundy"
                 )}
               >
                 <Icon className="h-4 w-4 shrink-0" />
@@ -71,6 +98,13 @@ export function AdminLayoutClient({ children }: AdminLayoutClientProps) {
             );
           })}
         </nav>
+
+        <div className="border-t border-burgundy/10 p-4 text-xs text-burgundy/60">
+          <p className="font-serif italic text-sm text-burgundy/80">
+            Oleeviya Boutique Studio
+          </p>
+          <p className="mt-0.5">Live synced with storefront</p>
+        </div>
       </aside>
 
       {/* Mobile Sidebar Drawer */}
@@ -78,10 +112,10 @@ export function AdminLayoutClient({ children }: AdminLayoutClientProps) {
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
             onClick={() => setMobileMenuOpen(false)}
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+            className="absolute inset-0 bg-burgundy/35 backdrop-blur-sm"
           />
-          <aside className="relative flex h-full w-64 flex-col border-r border-border bg-card shadow-xl">
-            <div className="flex h-16 items-center justify-between border-b border-border px-5">
+          <aside className="relative flex h-full w-72 flex-col border-r border-burgundy/10 bg-blush-100 shadow-2xl">
+            <div className="flex h-16 items-center justify-between border-b border-burgundy/10 px-5">
               <Link
                 href="/admin/dashboard"
                 onClick={() => setMobileMenuOpen(false)}
@@ -90,20 +124,20 @@ export function AdminLayoutClient({ children }: AdminLayoutClientProps) {
                 <span className="font-serif text-2xl text-burgundy">
                   Oleeviya
                 </span>
-                <span className="rounded-full bg-blush-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-burgundy">
+                <span className="rounded-full bg-burgundy px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-blush-100">
                   Admin
                 </span>
               </Link>
               <button
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Close Admin Menu"
-                className="rounded-md p-1.5 text-muted-foreground hover:bg-accent"
+                className="rounded-full p-1.5 text-burgundy hover:bg-burgundy/10"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <nav className="flex-1 space-y-1 p-4">
+            <nav className="flex-1 space-y-1.5 p-4">
               {navItems.map((item) => {
                 const Icon = item.icon;
 
@@ -113,10 +147,10 @@ export function AdminLayoutClient({ children }: AdminLayoutClientProps) {
                     href={item.href}
                     onClick={() => setMobileMenuOpen(false)}
                     className={cn(
-                      "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                      "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors",
                       item.active
-                        ? "bg-blush-100 text-burgundy"
-                        : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                        ? "bg-burgundy text-blush-100"
+                        : "text-burgundy/75 hover:bg-blush-50 hover:text-burgundy"
                     )}
                   >
                     <Icon className="h-4 w-4 shrink-0" />
@@ -131,32 +165,35 @@ export function AdminLayoutClient({ children }: AdminLayoutClientProps) {
 
       {/* Main Content Area */}
       <div className="flex flex-1 flex-col overflow-hidden">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-card px-4 md:px-6">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-burgundy/10 bg-blush-100/75 backdrop-blur-md px-4 md:px-8">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open Admin Menu"
-              className="rounded-md p-2 text-foreground hover:bg-accent lg:hidden"
+              className="rounded-lg p-2 text-burgundy hover:bg-burgundy/10 lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <span className="text-sm font-medium text-muted-foreground">
+            <span className="text-xs uppercase tracking-[0.22em] font-semibold text-burgundy/80">
               Oleeviya Admin Portal
             </span>
           </div>
 
           <Link
             href="/customer"
-            className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-accent transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-full border border-burgundy/20 bg-blush-50 px-3.5 py-1.5 text-xs font-medium text-burgundy hover:bg-burgundy hover:text-blush-100 transition-colors"
           >
             <Store className="h-3.5 w-3.5" />
             <span>Storefront</span>
           </Link>
         </header>
 
-        <main className="flex-1 overflow-auto">{children}</main>
+        <main className="flex-1 overflow-auto p-4 sm:p-6 lg:p-8">
+          {children}
+        </main>
       </div>
+
+      <StoreToast />
     </div>
   );
 }
-
