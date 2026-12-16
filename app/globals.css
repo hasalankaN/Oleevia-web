@@ -1,0 +1,296 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 0 0% 3.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 3.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 3.9%;
+    --primary: 0 0% 9%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 0 0% 96.1%;
+    --secondary-foreground: 0 0% 9%;
+    --muted: 0 0% 96.1%;
+    --muted-foreground: 0 0% 45.1%;
+    --accent: 0 0% 96.1%;
+    --accent-foreground: 0 0% 9%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 0 0% 89.8%;
+    --input: 0 0% 89.8%;
+    --ring: 0 0% 3.9%;
+    --radius: 0.5rem;
+  }
+
+  .dark {
+    --background: 0 0% 3.9%;
+    --foreground: 0 0% 98%;
+    --card: 0 0% 3.9%;
+    --card-foreground: 0 0% 98%;
+    --popover: 0 0% 3.9%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 0 0% 98%;
+    --primary-foreground: 0 0% 9%;
+    --secondary: 0 0% 14.9%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 0 0% 14.9%;
+    --muted-foreground: 0 0% 63.9%;
+    --accent: 0 0% 14.9%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 0 0% 14.9%;
+    --input: 0 0% 14.9%;
+    --ring: 0 0% 83.1%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body {
+    @apply h-full m-0 p-0 bg-background text-foreground;
+  }
+
+  button {
+    outline: none;
+  }
+}
+
+/* ==================== OLEEVIA STOREFRONT LUXURY STYLES ==================== */
+.oleevia-storefront {
+  --blush-bg: #F5DFD8;
+  --cream-bg: #FAF5F3;
+  --blush-circle: #EAD0C8;
+  --burgundy: #59121C;
+  --mauve: #B87A82;
+}
+
+.oleevia-storefront ::-webkit-scrollbar {
+  width: 6px;
+}
+
+.oleevia-storefront ::-webkit-scrollbar-track {
+  background: #FAF5F3;
+}
+
+.oleevia-storefront ::-webkit-scrollbar-thumb {
+  background: #B87A82;
+  border-radius: 9999px;
+}
+
+.oleevia-storefront ::-webkit-scrollbar-thumb:hover {
+  background: #59121C;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* SVG Bow Stroke Draw Animation */
+.bow-path {
+  stroke-dasharray: 420;
+  stroke-dashoffset: 420;
+  animation: drawBow 1.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes drawBow {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Sparkle Twinkle & Gentle Float */
+@keyframes sparkleTwinkle {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.28) rotate(12deg);
+    opacity: 1;
+  }
+}
+
+@keyframes gentleFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+.animate-twinkle {
+  animation: sparkleTwinkle 3.8s ease-in-out infinite;
+}
+
+.animate-twinkle-delayed {
+  animation: sparkleTwinkle 4.5s ease-in-out 1.4s infinite;
+}
+
+.animate-float {
+  animation: gentleFloat 6s ease-in-out infinite;
+}
+
+/* Center-Out Navigation Link Underline */
+.nav-link {
+  position: relative;
+}
+
+.nav-link::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  width: 0%;
+  height: 1px;
+  background-color: #59121C;
+  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translateX(-50%);
+}
+
+.nav-link:hover::after {
+  width: 100%;
+}
+
+/* Liquid Fill Luxury Pill Button */
+.btn-liquid {
+  position: relative;
+  overflow: hidden;
+  z-index: 1;
+  transition: color 0.5s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.5s ease, transform 0.3s ease;
+}
+
+.btn-liquid::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: #59121C;
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: -1;
+}
+
+.btn-liquid:hover {
+  color: #F5DFD8;
+  border-color: #59121C;
+}
+
+.btn-liquid:hover::before {
+  transform: scaleY(1);
+}
+
+/* Inverse Liquid Fill Button */
+.btn-liquid-dark {
+  position: relative;
+  overflow: hidden;
+  z-index: 1;
+  background-color: #59121C;
+  color: #F5DFD8;
+  transition: color 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.3s ease;
+}
+
+.btn-liquid-dark::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: #420B13;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: -1;
+}
+
+.btn-liquid-dark:hover::before {
+  transform: scaleX(1);
+}
+
+/* Infinite Marquee Ticker */
+@keyframes marqueeScroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marqueeScroll 32s linear infinite;
+}
+
+.marquee-wrapper:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+/* Scroll Reveal Fade-Up Classes */
+.reveal-up {
+  opacity: 0;
+  transform: translateY(36px);
+  transition: opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1), transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reveal-up.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Editorial Image Curtain Reveal */
+.img-curtain {
+  clip-path: inset(8% 0% 8% 0% round 24px);
+  transform: scale(1.06);
+  transition: clip-path 1.2s cubic-bezier(0.16, 1, 0.3, 1), transform 1.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.img-curtain.is-visible {
+  clip-path: inset(0% 0% 0% 0% round 24px);
+  transform: scale(1);
+}
+
+/* Wishlist Heart Pop */
+@keyframes heartPop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.35); }
+  70% { transform: scale(0.9); }
+  100% { transform: scale(1); }
+}
+
+.heart-pop {
+  animation: heartPop 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Mobile View Transition & Story Ring */
+@keyframes viewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.app-view {
+  animation: viewEnter 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.story-ring {
+  background: linear-gradient(135deg, #59121C 0%, #B87A82 55%, #F5DFD8 100%);
+  padding: 2.5px;
+}
+
