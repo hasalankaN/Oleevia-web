@@ -26,6 +26,7 @@ export function StoreNavbar() {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const categories = useStorefrontStore((s) => s.categories);
+  const appSettings = useStorefrontStore((s) => s.appSettings);
   const customerUser = useStorefrontStore((s) => s.customerUser);
   const searchQuery = useStorefrontStore((s) => s.searchQuery);
   const setSearchQuery = useStorefrontStore((s) => s.setSearchQuery);
@@ -83,16 +84,31 @@ export function StoreNavbar() {
     );
   };
 
+  const showChristmasBanner =
+    appSettings.christmasThemeEnabled && appSettings.showHolidayBanner;
+
   return (
     <>
       <header
         className={`fixed top-0 inset-x-0 z-40 transition-all duration-500 backdrop-blur-md border-b border-burgundy/10 ${
           isScrolled
-            ? "py-2 sm:py-2.5 bg-blush-100/95 shadow-sm"
-            : "py-2.5 sm:py-4 bg-blush-100/80"
+            ? "bg-blush-100/95 shadow-sm"
+            : "bg-blush-100/80"
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 flex items-center justify-between">
+        {showChristmasBanner && (
+          <div className="bg-burgundy text-blush-100 text-center py-1.5 px-3 text-[10px] sm:text-[11px] tracking-[0.18em] uppercase font-light border-b border-blush-400/20">
+            <span className="text-[#E6C88A] mr-1.5">&#10052;</span>
+            {appSettings.holidayBannerText}
+            <span className="text-[#E6C88A] ml-1.5">&#10052;</span>
+          </div>
+        )}
+
+        <div
+          className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 flex items-center justify-between transition-all duration-500 ${
+            isScrolled ? "py-2 sm:py-2.5" : "py-2.5 sm:py-4"
+          }`}
+        >
           {/* Left: Mobile/Tablet Menu Button & Desktop Nav Links */}
           <div className="flex items-center space-x-8 flex-1">
             <button

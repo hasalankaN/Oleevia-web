@@ -2,20 +2,28 @@
 
 import React from "react";
 
-import { STORY_HIGHLIGHTS } from "@/data/products";
 import { useStorefrontStore } from "@/store/storefrontStore";
 
 export function StoryHighlights() {
+  const stories = useStorefrontStore((s) => s.stories);
+  const appSettings = useStorefrontStore((s) => s.appSettings);
   const openStory = useStorefrontStore((s) => s.openStory);
+
+  if (stories.length === 0) return null;
+
+  const extraTopPadding =
+    appSettings.christmasThemeEnabled && appSettings.showHolidayBanner
+      ? "pt-28 sm:pt-36 lg:pt-40"
+      : "pt-20 sm:pt-28 lg:pt-32";
 
   return (
     <section
       aria-label="Boutique Story Highlights"
-      className="pt-20 sm:pt-28 lg:pt-32 pb-2 sm:pb-4 bg-blush-100"
+      className={`${extraTopPadding} pb-2 sm:pb-4 bg-blush-100`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
         <div className="flex items-center lg:justify-center gap-4 sm:gap-6 overflow-x-auto no-scrollbar pb-2">
-          {STORY_HIGHLIGHTS.map((story) => (
+          {stories.map((story) => (
             <button
               key={story.id}
               onClick={() => openStory(story)}

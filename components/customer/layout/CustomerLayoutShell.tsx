@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 
 import { StorePreloader } from "@/components/shared/StorePreloader";
 import { StoreToast } from "@/components/shared/StoreToast";
+import { ChristmasThemeOverlay } from "../effects/ChristmasThemeOverlay";
 import { CartDrawer } from "../overlays/CartDrawer";
 import { QuickViewModal } from "../overlays/QuickViewModal";
 import { StoryOverlay } from "../overlays/StoryOverlay";
@@ -61,6 +62,7 @@ export function CustomerLayoutShell({ children }: CustomerLayoutShellProps) {
       <WishlistDrawer />
       <QuickViewModal />
       <StoryOverlay />
+      <ChristmasThemeOverlay />
       <StoreToast />
     </div>
   );

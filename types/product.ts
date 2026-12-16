@@ -59,6 +59,15 @@ export interface CustomerAccount {
   address: string;
 }
 
+export type SnowIntensity = "gentle" | "festive" | "blizzard";
+
+export interface AppSettings {
+  christmasThemeEnabled: boolean;
+  snowIntensity: SnowIntensity;
+  showHolidayBanner: boolean;
+  holidayBannerText: string;
+}
+
 export interface OrderTimelineEntry {
   status: OrderStatus;
   note: string;

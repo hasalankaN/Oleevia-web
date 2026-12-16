@@ -11,6 +11,8 @@ import {
   Menu,
   Package,
   ShoppingBag,
+  Sliders,
+  Sparkles,
   Store,
   X,
 } from "lucide-react";
@@ -50,6 +52,18 @@ export function AdminLayoutClient({ children }: AdminLayoutClientProps) {
       href: "/admin/orders",
       icon: Package,
       active: pathname === "/admin/orders",
+    },
+    {
+      label: "Stories",
+      href: "/admin/stories",
+      icon: Sparkles,
+      active: pathname === "/admin/stories",
+    },
+    {
+      label: "App Management",
+      href: "/admin/app-management",
+      icon: Sliders,
+      active: pathname === "/admin/app-management",
     },
     {
       label: "Customer Storefront",

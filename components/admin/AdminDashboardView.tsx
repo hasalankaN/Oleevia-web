@@ -9,6 +9,8 @@ import {
   Package,
   Plus,
   ShoppingBag,
+  Snowflake,
+  Sparkles,
   TrendingUp,
 } from "lucide-react";
 
@@ -17,7 +19,9 @@ import { useStorefrontStore } from "@/store/storefrontStore";
 export function AdminDashboardView() {
   const categories = useStorefrontStore((s) => s.categories);
   const products = useStorefrontStore((s) => s.products);
+  const stories = useStorefrontStore((s) => s.stories);
   const orders = useStorefrontStore((s) => s.orders);
+  const appSettings = useStorefrontStore((s) => s.appSettings);
 
   const totalRevenue = orders.reduce((sum, o) => sum + o.totalUSD, 0);
   const activeOrders = orders.filter((o) => o.status !== "Delivered").length;
@@ -67,6 +71,22 @@ export function AdminDashboardView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/admin/app-management"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-blush-100 border border-burgundy/15 text-xs font-medium text-burgundy hover:bg-burgundy hover:text-blush-100 transition"
+          >
+            <Snowflake className="w-3.5 h-3.5" />
+            <span>
+              Christmas Theme: {appSettings.christmasThemeEnabled ? "ON" : "OFF"}
+            </span>
+          </Link>
+          <Link
+            href="/admin/stories"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-blush-100 border border-burgundy/15 text-xs font-medium text-burgundy hover:bg-burgundy hover:text-blush-100 transition"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Stories ({stories.length})</span>
+          </Link>
           <Link
             href="/admin/categories"
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-blush-100 border border-burgundy/15 text-xs font-medium text-burgundy hover:bg-burgundy hover:text-blush-100 transition"

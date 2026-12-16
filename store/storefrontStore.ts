@@ -7,8 +7,10 @@ import {
   INITIAL_ORDERS,
   LKR_EXCHANGE_RATE,
   PRODUCTS,
+  STORY_HIGHLIGHTS,
 } from "@/data/products";
 import type {
+  AppSettings,
   CartItem,
   CategoryFilter,
   CategoryItem,
@@ -28,10 +30,20 @@ interface PlaceOrderInput {
   shippingAddress: string;
 }
 
+const INITIAL_APP_SETTINGS: AppSettings = {
+  christmasThemeEnabled: true,
+  snowIntensity: "festive",
+  showHolidayBanner: true,
+  holidayBannerText:
+    "Merry Christmas & Season's Elegance — Complimentary Festive Gift Wrapping on Every Order",
+};
+
 interface StorefrontState {
-  // Dynamic Catalog & Categories
+  // Dynamic Catalog, Categories, Stories & App Settings
   categories: CategoryItem[];
   products: Product[];
+  stories: StoryHighlight[];
+  appSettings: AppSettings;
 
   // Storefront Filters & UI
   activeCategory: CategoryFilter;
@@ -79,11 +91,21 @@ interface StorefrontState {
 
   // Admin Management Actions
   addCategory: (category: Omit<CategoryItem, "id" | "slug">) => void;
-  updateCategory: (id: string, updates: Partial<Omit<CategoryItem, "id">>) => void;
+  updateCategory: (
+    id: string,
+    updates: Partial<Omit<CategoryItem, "id">>
+  ) => void;
   deleteCategory: (id: string) => void;
   addProduct: (product: Omit<Product, "id">) => void;
   updateProduct: (id: number, updates: Partial<Omit<Product, "id">>) => void;
   deleteProduct: (id: number) => void;
+  addStory: (story: Omit<StoryHighlight, "id">) => void;
+  updateStory: (
+    id: string,
+    updates: Partial<Omit<StoryHighlight, "id">>
+  ) => void;
+  deleteStory: (id: string) => void;
+  updateAppSettings: (updates: Partial<AppSettings>) => void;
   updateOrderStatus: (
     orderId: string,
     status: OrderStatus,
@@ -136,6 +158,8 @@ export const useStorefrontStore = create<StorefrontState>()(
     (set, get) => ({
       categories: INITIAL_CATEGORIES,
       products: PRODUCTS,
+      stories: STORY_HIGHLIGHTS,
+      appSettings: INITIAL_APP_SETTINGS,
 
       activeCategory: "All",
       searchQuery: "",
@@ -420,6 +444,42 @@ export const useStorefrontStore = create<StorefrontState>()(
         }));
       },
 
+      // Admin Stories Management
+      addStory: (story) => {
+        const newStory: StoryHighlight = {
+          id: `story-${Date.now()}`,
+          ...story,
+        };
+
+        set((state) => ({
+          stories: [newStory, ...state.stories],
+        }));
+      },
+
+      updateStory: (id, updates) => {
+        set((state) => ({
+          stories: state.stories.map((s) =>
+            s.id === id ? { ...s, ...updates } : s
+          ),
+        }));
+      },
+
+      deleteStory: (id) => {
+        set((state) => ({
+          stories: state.stories.filter((s) => s.id !== id),
+        }));
+      },
+
+      // Admin App Management
+      updateAppSettings: (updates) => {
+        set((state) => ({
+          appSettings: {
+            ...state.appSettings,
+            ...updates,
+          },
+        }));
+      },
+
       // Admin Order Tracking Management
       updateOrderStatus: (orderId, status, trackingCode, note) => {
         const now = formatNowTimestamp();
@@ -457,6 +517,8 @@ export const useStorefrontStore = create<StorefrontState>()(
       partialize: (state) => ({
         categories: state.categories,
         products: state.products,
+        stories: state.stories,
+        appSettings: state.appSettings,
         currency: state.currency,
         wishlistIds: state.wishlistIds,
         cart: state.cart,
