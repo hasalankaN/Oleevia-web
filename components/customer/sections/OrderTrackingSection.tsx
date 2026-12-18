@@ -324,6 +324,37 @@ export function OrderTrackingSection({
 
                   <div className="space-y-4">
                     <div className="p-4 rounded-2xl bg-blush-50 border border-burgundy/10 space-y-1.5">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-xs uppercase tracking-[0.2em] text-burgundy/60 font-semibold">
+                          Payment &amp; Approval
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-full bg-blush-100 text-[10px] uppercase tracking-wider font-semibold text-burgundy">
+                          {(activeOrder.orderDecision ?? "Pending") === "Pending"
+                            ? "Pending Review"
+                            : activeOrder.orderDecision}
+                        </span>
+                      </div>
+                      <p className="text-sm font-medium text-burgundy">
+                        {activeOrder.paymentMethod ?? "Cash on Delivery"}
+                      </p>
+                      <p className="text-xs text-burgundy/75">
+                        Status: {activeOrder.paymentStatus ?? "Pay on Delivery"}
+                      </p>
+                      {activeOrder.bankSlipImage && (
+                        <div className="pt-2 flex items-center gap-2.5">
+                          <img
+                            src={activeOrder.bankSlipImage}
+                            alt="Uploaded payment slip"
+                            className="w-12 h-14 object-cover rounded-lg border border-burgundy/15"
+                          />
+                          <span className="text-[11px] text-burgundy/70">
+                            Bank transfer slip attached
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-blush-50 border border-burgundy/10 space-y-1.5">
                       <h3 className="text-xs uppercase tracking-[0.22em] text-burgundy/70 font-semibold">
                         Delivery Details
                       </h3>

@@ -35,29 +35,33 @@ export function ProductCard({ product }: ProductCardProps) {
   return (
     <article className="group flex flex-col">
       <div className="relative overflow-hidden rounded-2xl aspect-[3/4] bg-blush-200/60 shadow-sm">
-        <img
-          src={product.image1}
-          onError={(e) => {
-            e.currentTarget.src = `https://placehold.co/600x800/EAD0C8/59121C?text=${encodeURIComponent(
-              product.name
-            )}`;
-          }}
-          alt={product.name}
-          onClick={() => openQuickView(product.id)}
-          className="cursor-pointer w-full h-full object-cover transition-all duration-700 ease-luxury lg:group-hover:scale-105 lg:group-hover:opacity-0"
-        />
+        <Link
+          href={`/customer/products/${product.id}`}
+          className="block w-full h-full"
+          aria-label={`View ${product.name}`}
+        >
+          <img
+            src={product.image1}
+            onError={(e) => {
+              e.currentTarget.src = `https://placehold.co/600x800/EAD0C8/59121C?text=${encodeURIComponent(
+                product.name
+              )}`;
+            }}
+            alt={product.name}
+            className="cursor-pointer w-full h-full object-cover transition-all duration-700 ease-luxury lg:group-hover:scale-105 lg:group-hover:opacity-0"
+          />
 
-        <img
-          src={product.image2}
-          onError={(e) => {
-            e.currentTarget.src = `https://placehold.co/600x800/F5DFD8/59121C?text=${encodeURIComponent(
-              product.name
-            )}`;
-          }}
-          alt={`${product.name} alternate view`}
-          onClick={() => openQuickView(product.id)}
-          className="hidden lg:block cursor-pointer absolute inset-0 w-full h-full object-cover opacity-0 scale-105 transition-all duration-700 ease-luxury group-hover:opacity-100 group-hover:scale-100"
-        />
+          <img
+            src={product.image2}
+            onError={(e) => {
+              e.currentTarget.src = `https://placehold.co/600x800/F5DFD8/59121C?text=${encodeURIComponent(
+                product.name
+              )}`;
+            }}
+            alt={`${product.name} alternate view`}
+            className="hidden lg:block cursor-pointer absolute inset-0 w-full h-full object-cover opacity-0 scale-105 transition-all duration-700 ease-luxury group-hover:opacity-100 group-hover:scale-100"
+          />
+        </Link>
 
         {/* Wishlist Heart Button */}
         <button

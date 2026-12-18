@@ -1,13 +1,30 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 
 import Link from "next/link";
 
-import { Snowflake, Sparkles, Store } from "lucide-react";
+import {
+  Landmark,
+  Pencil,
+  Plus,
+  Snowflake,
+  Sparkles,
+  Store,
+  Trash2,
+  X,
+} from "lucide-react";
 
-import { useStorefrontStore } from "@/store/storefrontStore";
-import type { SnowIntensity } from "@/types/product";
+import {
+  DEFAULT_BANK_ACCOUNTS,
+  DEFAULT_ENABLED_PAYMENT_METHODS,
+  useStorefrontStore,
+} from "@/store/storefrontStore";
+import type {
+  BankAccountDetail,
+  PaymentMethod,
+  SnowIntensity,
+} from "@/types/product";
 
 const INTENSITY_OPTIONS: {
   value: SnowIntensity;
@@ -19,15 +36,56 @@ const INTENSITY_OPTIONS: {
   { value: "blizzard", label: "Winter Wonderland", desc: "Rich snowfall glow" },
 ];
 
+const ALL_PAYMENT_METHODS: {
+  value: PaymentMethod;
+  label: string;
+  desc: string;
+}[] = [
+  {
+    value: "Cash on Delivery",
+    label: "Cash on Delivery",
+    desc: "Customer pays cash at parcel delivery",
+  },
+  {
+    value: "Online Bank Transfer",
+    label: "Online Bank Transfer",
+    desc: "Customer transfers & uploads payment slip",
+  },
+  {
+    value: "Card",
+    label: "Card Payment",
+    desc: "Visa / Mastercard online checkout",
+  },
+];
+
 export function AdminAppManagementView() {
   const appSettings = useStorefrontStore((s) => s.appSettings);
   const currency = useStorefrontStore((s) => s.currency);
   const updateAppSettings = useStorefrontStore((s) => s.updateAppSettings);
+  const addBankAccount = useStorefrontStore((s) => s.addBankAccount);
+  const updateBankAccount = useStorefrontStore((s) => s.updateBankAccount);
+  const deleteBankAccount = useStorefrontStore((s) => s.deleteBankAccount);
   const toggleCurrency = useStorefrontStore((s) => s.toggleCurrency);
   const showToast = useStorefrontStore((s) => s.showToast);
 
+  const bankAccounts = appSettings.bankAccounts ?? DEFAULT_BANK_ACCOUNTS;
+  const enabledPaymentMethods =
+    appSettings.enabledPaymentMethods ?? DEFAULT_ENABLED_PAYMENT_METHODS;
+
+  const [isBankModalOpen, setIsBankModalOpen] = useState(false);
+  const [editingBank, setEditingBank] = useState<BankAccountDetail | null>(
+    null
+  );
+  const [bankName, setBankName] = useState("");
+  const [branch, setBranch] = useState("");
+  const [accountName, setAccountName] = useState("");
+  const [accountNumber, setAccountNumber] = useState("");
+  const [notes, setNotes] = useState("");
+  const [active, setActive] = useState(true);
+
   const handleToggleChristmas = () => {
     const next = !appSettings.christmasThemeEnabled;
+
     updateAppSettings({ christmasThemeEnabled: next });
     showToast(
       next
@@ -36,19 +94,89 @@ export function AdminAppManagementView() {
     );
   };
 
+  const handleTogglePaymentMethod = (method: PaymentMethod) => {
+    const exists = enabledPaymentMethods.includes(method);
+
+    if (exists && enabledPaymentMethods.length === 1) {
+      showToast("At least one payment method must remain enabled");
+
+      return;
+    }
+
+    const next = exists
+      ? enabledPaymentMethods.filter((m) => m !== method)
+      : [...enabledPaymentMethods, method];
+
+    updateAppSettings({ enabledPaymentMethods: next });
+    showToast(
+      exists
+        ? `${method} disabled at checkout`
+        : `${method} enabled at checkout`
+    );
+  };
+
+  const openCreateBankModal = () => {
+    setEditingBank(null);
+    setBankName("");
+    setBranch("");
+    setAccountName("Oleeviya Clothing (Pvt) Ltd");
+    setAccountNumber("");
+    setNotes("Please use your name or Order ID as the transfer reference.");
+    setActive(true);
+    setIsBankModalOpen(true);
+  };
+
+  const openEditBankModal = (bank: BankAccountDetail) => {
+    setEditingBank(bank);
+    setBankName(bank.bankName);
+    setBranch(bank.branch);
+    setAccountName(bank.accountName);
+    setAccountNumber(bank.accountNumber);
+    setNotes(bank.notes ?? "");
+    setActive(bank.active);
+    setIsBankModalOpen(true);
+  };
+
+  const handleBankSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+
+    if (!bankName.trim() || !accountName.trim() || !accountNumber.trim()) {
+      return;
+    }
+
+    const payload = {
+      bankName: bankName.trim(),
+      branch: branch.trim() || "Main Branch",
+      accountName: accountName.trim(),
+      accountNumber: accountNumber.trim(),
+      notes: notes.trim(),
+      active,
+    };
+
+    if (editingBank) {
+      updateBankAccount(editingBank.id, payload);
+      showToast(`Updated ${payload.bankName} account`);
+    } else {
+      addBankAccount(payload);
+      showToast(`Added ${payload.bankName} account`);
+    }
+
+    setIsBankModalOpen(false);
+  };
+
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <span className="text-[10px] uppercase tracking-[0.26em] text-blush-400 font-semibold">
-            Storefront Experience
+            Storefront Experience &amp; Payments
           </span>
           <h1 className="font-serif text-3xl sm:text-4xl text-burgundy mt-1">
-            App Management &amp; Seasonal Themes
+            App Management &amp; Bank Settings
           </h1>
           <p className="text-xs sm:text-sm text-burgundy/70 mt-1">
-            Control seasonal visual effects, festive banners, and storefront
-            display preferences in real time.
+            Control bank account details, accepted payment methods, seasonal
+            visual effects, and storefront display preferences in real time.
           </p>
         </div>
 
@@ -61,9 +189,169 @@ export function AdminAppManagementView() {
         </Link>
       </div>
 
+      {/* Payment Methods & Bank Account Management Card */}
+      <div className="rounded-3xl overflow-hidden border border-burgundy/15 bg-blush-100/60 shadow-sm p-6 sm:p-8 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-burgundy/10 pb-5">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-full bg-blush-50 flex items-center justify-center text-burgundy shrink-0">
+              <Landmark className="w-4 h-4" />
+            </div>
+            <div>
+              <span className="text-[10px] uppercase tracking-[0.24em] text-blush-400 font-semibold">
+                Checkout Configuration
+              </span>
+              <h2 className="font-serif text-2xl sm:text-3xl text-burgundy">
+                Bank Accounts &amp; Payment Methods
+              </h2>
+              <p className="text-xs text-burgundy/70 mt-0.5">
+                Bank details added here are displayed directly to customers when
+                they choose Online Bank Transfer.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={openCreateBankModal}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-burgundy text-blush-100 text-xs uppercase tracking-[0.18em] font-medium hover:bg-burgundy-dark transition shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Bank Account</span>
+          </button>
+        </div>
+
+        {/* Payment Method Toggles */}
+        <div className="space-y-2.5">
+          <label className="text-xs uppercase tracking-[0.2em] text-burgundy/75 font-semibold block">
+            Accepted Payment Methods
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {ALL_PAYMENT_METHODS.map((pm) => {
+              const isEnabled = enabledPaymentMethods.includes(pm.value);
+
+              return (
+                <button
+                  key={pm.value}
+                  type="button"
+                  onClick={() => handleTogglePaymentMethod(pm.value)}
+                  className={`text-left p-4 rounded-2xl border transition flex items-start justify-between gap-3 ${
+                    isEnabled
+                      ? "bg-blush-50 border-burgundy/35 text-burgundy shadow-sm"
+                      : "bg-blush-50/40 border-burgundy/10 text-burgundy/55"
+                  }`}
+                >
+                  <div>
+                    <p className="text-sm font-semibold">{pm.label}</p>
+                    <p className="text-[11px] mt-0.5 opacity-80">{pm.desc}</p>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wider font-semibold shrink-0 ${
+                      isEnabled
+                        ? "bg-burgundy text-blush-100"
+                        : "bg-burgundy/10 text-burgundy/60"
+                    }`}
+                  >
+                    {isEnabled ? "ON" : "OFF"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Configured Bank Accounts List */}
+        <div className="space-y-3 pt-2 border-t border-burgundy/10">
+          <label className="text-xs uppercase tracking-[0.2em] text-burgundy/75 font-semibold block">
+            Bank Transfer Accounts ({bankAccounts.length})
+          </label>
+
+          {bankAccounts.length === 0 ? (
+            <div className="p-6 rounded-2xl bg-blush-50 border border-burgundy/10 text-center text-xs text-burgundy/70">
+              No bank accounts configured yet. Click &quot;Add Bank Account&quot;
+              above to add one.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {bankAccounts.map((bank) => (
+                <div
+                  key={bank.id}
+                  className="p-4 sm:p-5 rounded-2xl bg-blush-50 border border-burgundy/15 flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-serif text-xl text-burgundy">
+                        {bank.bankName}
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateBankAccount(bank.id, { active: !bank.active });
+                          showToast(
+                            bank.active
+                              ? `${bank.bankName} hidden from checkout`
+                              : `${bank.bankName} activated for checkout`
+                          );
+                        }}
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] uppercase tracking-wider font-semibold transition ${
+                          bank.active
+                            ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                            : "bg-burgundy/10 text-burgundy/60"
+                        }`}
+                      >
+                        {bank.active ? "Active" : "Hidden"}
+                      </button>
+                    </div>
+                    <p className="text-xs text-burgundy/75">
+                      Account Name:{" "}
+                      <strong className="text-burgundy">
+                        {bank.accountName}
+                      </strong>
+                    </p>
+                    <p className="text-xs text-burgundy/75">
+                      Account No:{" "}
+                      <strong className="text-burgundy font-semibold">
+                        {bank.accountNumber}
+                      </strong>{" "}
+                      &bull; Branch:{" "}
+                      <strong className="text-burgundy">{bank.branch}</strong>
+                    </p>
+                    {bank.notes && (
+                      <p className="text-[11px] text-burgundy/65 italic pt-1">
+                        {bank.notes}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-burgundy/10">
+                    <button
+                      type="button"
+                      onClick={() => openEditBankModal(bank)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-blush-100/70 border border-burgundy/15 text-xs font-medium text-burgundy hover:bg-burgundy hover:text-blush-100 transition"
+                    >
+                      <Pencil className="w-3 h-3" />
+                      <span>Edit</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        deleteBankAccount(bank.id);
+                        showToast(`Removed ${bank.bankName} account`);
+                      }}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-blush-100/70 border border-burgundy/15 text-xs font-medium text-burgundy/80 hover:bg-burgundy hover:text-blush-100 transition"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Delete</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* Christmas Season Snowfall Theme Card */}
       <div className="rounded-3xl overflow-hidden border border-burgundy/15 bg-blush-100/60 shadow-sm">
-        {/* Festive Preview Banner */}
         <div className="relative p-6 sm:p-8 bg-gradient-to-br from-burgundy via-burgundy-dark to-[#2A070C] text-blush-100 overflow-hidden">
           <div className="pointer-events-none absolute -top-12 -right-12 w-48 h-48 rounded-full bg-[#E6C88A]/10 blur-xl" />
           <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
@@ -82,7 +370,6 @@ export function AdminAppManagementView() {
               </p>
             </div>
 
-            {/* Tactile ON / OFF Switch */}
             <div className="flex items-center gap-4 shrink-0">
               <span className="text-xs uppercase tracking-widest font-semibold text-blush-200">
                 {appSettings.christmasThemeEnabled ? "ON" : "OFF"}
@@ -111,9 +398,7 @@ export function AdminAppManagementView() {
           </div>
         </div>
 
-        {/* Settings Controls */}
         <div className="p-6 sm:p-8 space-y-6 bg-blush-50/80">
-          {/* Snowfall Intensity */}
           <div className="space-y-3">
             <label className="text-xs uppercase tracking-[0.2em] text-burgundy/75 font-semibold block">
               Snowfall Intensity
@@ -150,7 +435,6 @@ export function AdminAppManagementView() {
             </div>
           </div>
 
-          {/* Holiday Banner Controls */}
           <div className="pt-4 border-t border-burgundy/10 space-y-4">
             <div className="flex items-center justify-between gap-4">
               <div>
@@ -228,6 +512,128 @@ export function AdminAppManagementView() {
           Current: {currency === "USD" ? "USD ($)" : "LKR (Rs)"}
         </button>
       </div>
+
+      {/* Add / Edit Bank Account Modal */}
+      {isBankModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div
+            onClick={() => setIsBankModalOpen(false)}
+            className="absolute inset-0 bg-burgundy/40 backdrop-blur-sm"
+          />
+          <form
+            onSubmit={handleBankSubmit}
+            className="relative z-10 w-full sm:max-w-lg bg-blush-50 rounded-t-3xl sm:rounded-3xl p-6 sm:p-8 shadow-2xl border border-burgundy/15 space-y-4 max-h-[90dvh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif text-2xl text-burgundy">
+                {editingBank ? "Edit Bank Account" : "Add Bank Account"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setIsBankModalOpen(false)}
+                className="p-2 rounded-full hover:bg-burgundy/10 text-burgundy"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1">
+                  Bank Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={bankName}
+                  onChange={(e) => setBankName(e.target.value)}
+                  placeholder="e.g. Commercial Bank"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1">
+                  Branch
+                </label>
+                <input
+                  type="text"
+                  value={branch}
+                  onChange={(e) => setBranch(e.target.value)}
+                  placeholder="e.g. Cinnamon Gardens"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1">
+                Account Holder Name
+              </label>
+              <input
+                type="text"
+                required
+                value={accountName}
+                onChange={(e) => setAccountName(e.target.value)}
+                placeholder="Oleeviya Clothing (Pvt) Ltd"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
+              />
+            </div>
+
+            <div>
+              <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1">
+                Account Number
+              </label>
+              <input
+                type="text"
+                required
+                value={accountNumber}
+                onChange={(e) => setAccountNumber(e.target.value)}
+                placeholder="8004 2190 44"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
+              />
+            </div>
+
+            <div>
+              <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1">
+                Transfer Instructions / Note (Optional)
+              </label>
+              <textarea
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Please include your Order ID or full name as reference."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
+              />
+            </div>
+
+            <label className="flex items-center gap-2.5 text-sm text-burgundy cursor-pointer">
+              <input
+                type="checkbox"
+                checked={active}
+                onChange={(e) => setActive(e.target.checked)}
+                className="rounded border-burgundy/30"
+              />
+              <span>Show this bank account on customer checkout</span>
+            </label>
+
+            <div className="flex justify-end gap-3 pt-3">
+              <button
+                type="button"
+                onClick={() => setIsBankModalOpen(false)}
+                className="px-5 py-2.5 rounded-full border border-burgundy/25 text-xs uppercase tracking-widest text-burgundy"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-6 py-2.5 rounded-full bg-burgundy text-blush-100 text-xs uppercase tracking-widest font-medium hover:bg-burgundy-dark transition"
+              >
+                {editingBank ? "Save Changes" : "Add Account"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

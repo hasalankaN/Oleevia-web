@@ -99,15 +99,17 @@ export function WishlistDrawer() {
                 key={product.id}
                 className="flex gap-3.5 pb-4 border-b border-burgundy/10"
               >
-                <img
-                  src={product.image1}
-                  alt={product.name}
-                  onClick={() => {
-                    closeWishlist();
-                    openQuickView(product.id);
-                  }}
-                  className="w-20 h-24 object-cover rounded-xl bg-blush-200 shrink-0 cursor-pointer"
-                />
+                <Link
+                  href={`/customer/products/${product.id}`}
+                  onClick={closeWishlist}
+                  className="shrink-0"
+                >
+                  <img
+                    src={product.image1}
+                    alt={product.name}
+                    className="w-20 h-24 object-cover rounded-xl bg-blush-200 cursor-pointer"
+                  />
+                </Link>
                 <div className="flex-1 flex flex-col justify-between min-w-0">
                   <div>
                     <span className="text-[9px] uppercase tracking-[0.2em] text-blush-400 font-medium">

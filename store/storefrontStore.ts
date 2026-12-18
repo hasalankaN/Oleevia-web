@@ -11,13 +11,17 @@ import {
 } from "@/data/products";
 import type {
   AppSettings,
+  BankAccountDetail,
   CartItem,
   CategoryFilter,
   CategoryItem,
   CurrencyCode,
   CustomerAccount,
   Order,
+  OrderDecision,
   OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
   Product,
   ProductSize,
   StoryHighlight,
@@ -28,7 +32,31 @@ interface PlaceOrderInput {
   customerEmail: string;
   phone: string;
   shippingAddress: string;
+  paymentMethod: PaymentMethod;
+  bankSlipImage?: string;
 }
+
+interface PlaceDirectOrderInput extends PlaceOrderInput {
+  items: CartItem[];
+}
+
+export const DEFAULT_BANK_ACCOUNTS: BankAccountDetail[] = [
+  {
+    id: "bank-commercial",
+    bankName: "Commercial Bank",
+    branch: "Cinnamon Gardens",
+    accountName: "Oleeviya Clothing (Pvt) Ltd",
+    accountNumber: "8004 2190 44",
+    notes: "Please use your name or Order ID as the transfer reference.",
+    active: true,
+  },
+];
+
+export const DEFAULT_ENABLED_PAYMENT_METHODS: PaymentMethod[] = [
+  "Cash on Delivery",
+  "Online Bank Transfer",
+  "Card",
+];
 
 const INITIAL_APP_SETTINGS: AppSettings = {
   christmasThemeEnabled: true,
@@ -36,6 +64,8 @@ const INITIAL_APP_SETTINGS: AppSettings = {
   showHolidayBanner: true,
   holidayBannerText:
     "Merry Christmas & Season's Elegance — Complimentary Festive Gift Wrapping on Every Order",
+  enabledPaymentMethods: DEFAULT_ENABLED_PAYMENT_METHODS,
+  bankAccounts: DEFAULT_BANK_ACCOUNTS,
 };
 
 interface StorefrontState {
@@ -88,6 +118,7 @@ interface StorefrontState {
   registerCustomer: (data: Omit<CustomerAccount, "id">) => void;
   logoutCustomer: () => void;
   placeOrder: (input: PlaceOrderInput) => Order | null;
+  placeDirectOrder: (input: PlaceDirectOrderInput) => Order | null;
 
   // Admin Management Actions
   addCategory: (category: Omit<CategoryItem, "id" | "slug">) => void;
@@ -106,10 +137,21 @@ interface StorefrontState {
   ) => void;
   deleteStory: (id: string) => void;
   updateAppSettings: (updates: Partial<AppSettings>) => void;
+  addBankAccount: (account: Omit<BankAccountDetail, "id">) => void;
+  updateBankAccount: (
+    id: string,
+    updates: Partial<Omit<BankAccountDetail, "id">>
+  ) => void;
+  deleteBankAccount: (id: string) => void;
   updateOrderStatus: (
     orderId: string,
     status: OrderStatus,
     trackingCode?: string,
+    note?: string
+  ) => void;
+  reviewOrderPayment: (
+    orderId: string,
+    decision: Exclude<OrderDecision, "Pending">,
     note?: string
   ) => void;
 }
@@ -151,6 +193,13 @@ function formatNowTimestamp(): string {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function getInitialPaymentStatus(method: PaymentMethod): PaymentStatus {
+  if (method === "Online Bank Transfer") return "Pending Verification";
+  if (method === "Card") return "Paid";
+
+  return "Pay on Delivery";
 }
 
 export const useStorefrontStore = create<StorefrontState>()(
@@ -344,6 +393,13 @@ export const useStorefrontStore = create<StorefrontState>()(
           shippingAddress: input.shippingAddress.trim(),
           items: currentCart,
           totalUSD,
+          paymentMethod: input.paymentMethod,
+          paymentStatus: getInitialPaymentStatus(input.paymentMethod),
+          orderDecision: "Pending",
+          bankSlipImage:
+            input.paymentMethod === "Online Bank Transfer"
+              ? input.bankSlipImage
+              : undefined,
           status: "Order Placed",
           trackingCode: "Pending Atelier Dispatch",
           estimatedDelivery: "In 3–5 business days",
@@ -351,7 +407,10 @@ export const useStorefrontStore = create<StorefrontState>()(
           timeline: [
             {
               status: "Order Placed",
-              note: "Boutique parcel order received and confirmed.",
+              note:
+                input.paymentMethod === "Online Bank Transfer"
+                  ? "Order placed with bank transfer slip. Awaiting admin verification."
+                  : `Order placed via ${input.paymentMethod}. Awaiting admin confirmation.`,
               timestamp: now,
             },
           ],
@@ -360,6 +419,56 @@ export const useStorefrontStore = create<StorefrontState>()(
         set((state) => ({
           orders: [newOrder, ...state.orders],
           cart: [],
+        }));
+
+        get().showToast(`Order ${newOrder.id} placed successfully!`);
+
+        return newOrder;
+      },
+
+      placeDirectOrder: (input) => {
+        if (input.items.length === 0) return null;
+
+        const totalUSD = input.items.reduce(
+          (sum, item) => sum + item.price * item.qty,
+          0
+        );
+        const orderNum = Math.floor(1050 + Math.random() * 8900);
+        const now = formatNowTimestamp();
+
+        const newOrder: Order = {
+          id: `OLV-2026-${orderNum}`,
+          customerName: input.customerName.trim(),
+          customerEmail: input.customerEmail.trim().toLowerCase(),
+          phone: input.phone.trim(),
+          shippingAddress: input.shippingAddress.trim(),
+          items: input.items,
+          totalUSD,
+          paymentMethod: input.paymentMethod,
+          paymentStatus: getInitialPaymentStatus(input.paymentMethod),
+          orderDecision: "Pending",
+          bankSlipImage:
+            input.paymentMethod === "Online Bank Transfer"
+              ? input.bankSlipImage
+              : undefined,
+          status: "Order Placed",
+          trackingCode: "Pending Atelier Dispatch",
+          estimatedDelivery: "In 3–5 business days",
+          createdAt: now,
+          timeline: [
+            {
+              status: "Order Placed",
+              note:
+                input.paymentMethod === "Online Bank Transfer"
+                  ? "Direct order placed with bank transfer slip. Awaiting admin verification."
+                  : `Direct order placed via ${input.paymentMethod}. Awaiting admin confirmation.`,
+              timestamp: now,
+            },
+          ],
+        };
+
+        set((state) => ({
+          orders: [newOrder, ...state.orders],
         }));
 
         get().showToast(`Order ${newOrder.id} placed successfully!`);
@@ -480,6 +589,45 @@ export const useStorefrontStore = create<StorefrontState>()(
         }));
       },
 
+      addBankAccount: (account) => {
+        const newAccount: BankAccountDetail = {
+          id: `bank-${Date.now()}`,
+          ...account,
+        };
+
+        set((state) => ({
+          appSettings: {
+            ...state.appSettings,
+            bankAccounts: [
+              ...(state.appSettings.bankAccounts ?? DEFAULT_BANK_ACCOUNTS),
+              newAccount,
+            ],
+          },
+        }));
+      },
+
+      updateBankAccount: (id, updates) => {
+        set((state) => ({
+          appSettings: {
+            ...state.appSettings,
+            bankAccounts: (
+              state.appSettings.bankAccounts ?? DEFAULT_BANK_ACCOUNTS
+            ).map((acc) => (acc.id === id ? { ...acc, ...updates } : acc)),
+          },
+        }));
+      },
+
+      deleteBankAccount: (id) => {
+        set((state) => ({
+          appSettings: {
+            ...state.appSettings,
+            bankAccounts: (
+              state.appSettings.bankAccounts ?? DEFAULT_BANK_ACCOUNTS
+            ).filter((acc) => acc.id !== id),
+          },
+        }));
+      },
+
       // Admin Order Tracking Management
       updateOrderStatus: (orderId, status, trackingCode, note) => {
         const now = formatNowTimestamp();
@@ -487,6 +635,14 @@ export const useStorefrontStore = create<StorefrontState>()(
         set((state) => ({
           orders: state.orders.map((order) => {
             if (order.id !== orderId) return order;
+
+            if (
+              order.paymentMethod === "Online Bank Transfer" &&
+              order.orderDecision !== "Accepted" &&
+              status !== "Order Placed"
+            ) {
+              return order;
+            }
 
             const statusChanged = order.status !== status;
             const nextTimeline = statusChanged
@@ -506,6 +662,64 @@ export const useStorefrontStore = create<StorefrontState>()(
               trackingCode:
                 trackingCode !== undefined ? trackingCode : order.trackingCode,
               timeline: nextTimeline,
+            };
+          }),
+        }));
+      },
+
+      reviewOrderPayment: (orderId, decision, note) => {
+        const now = formatNowTimestamp();
+
+        set((state) => ({
+          orders: state.orders.map((order) => {
+            if (order.id !== orderId) return order;
+
+            if (
+              decision === "Accepted" &&
+              order.paymentMethod === "Online Bank Transfer" &&
+              !order.bankSlipImage
+            ) {
+              return order;
+            }
+
+            let nextPaymentStatus: PaymentStatus = order.paymentStatus;
+
+            if (decision === "Accepted") {
+              nextPaymentStatus =
+                order.paymentMethod === "Online Bank Transfer"
+                  ? "Verified"
+                  : order.paymentMethod === "Card"
+                    ? "Paid"
+                    : "Pay on Delivery";
+            } else {
+              nextPaymentStatus = "Rejected";
+            }
+
+            const nextStatus: OrderStatus =
+              decision === "Accepted" && order.status === "Order Placed"
+                ? "Atelier Tailoring"
+                : order.status;
+
+            const defaultNote =
+              decision === "Accepted"
+                ? order.paymentMethod === "Online Bank Transfer"
+                  ? "Bank transfer slip verified and order accepted by admin."
+                  : `Order accepted by admin (${order.paymentMethod}).`
+                : "Order rejected by admin during payment/order review.";
+
+            return {
+              ...order,
+              orderDecision: decision,
+              paymentStatus: nextPaymentStatus,
+              status: nextStatus,
+              timeline: [
+                ...order.timeline,
+                {
+                  status: nextStatus,
+                  note: note?.trim() || defaultNote,
+                  timestamp: now,
+                },
+              ],
             };
           }),
         }));

@@ -69,6 +69,16 @@ export const PRODUCTS: Product[] = [
       "https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=700&q=85",
     image2:
       "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=700&q=85",
+    galleryImages: [
+      "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1539008835657-9e8e9680c956?auto=format&fit=crop&w=700&q=85",
+    ],
+    descriptionImages: [
+      "https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=900&q=85",
+      "https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=900&q=85",
+    ],
   },
   {
     id: 2,
@@ -83,6 +93,15 @@ export const PRODUCTS: Product[] = [
       "https://images.unsplash.com/photo-1566174053879-31528523f8ae?auto=format&fit=crop&w=700&q=85",
     image2:
       "https://images.unsplash.com/photo-1539008835657-9e8e9680c956?auto=format&fit=crop&w=700&q=85",
+    galleryImages: [
+      "https://images.unsplash.com/photo-1539008835657-9e8e9680c956?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1485968579580-b6d095142e6e?auto=format&fit=crop&w=700&q=85",
+    ],
+    descriptionImages: [
+      "https://images.unsplash.com/photo-1539008835657-9e8e9680c956?auto=format&fit=crop&w=900&q=85",
+    ],
   },
   {
     id: 3,
@@ -98,6 +117,12 @@ export const PRODUCTS: Product[] = [
       "https://images.unsplash.com/photo-1485968579580-b6d095142e6e?auto=format&fit=crop&w=700&q=85",
     image2:
       "https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=700&q=85",
+    galleryImages: [
+      "https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=700&q=85",
+    ],
   },
   {
     id: 4,
@@ -113,6 +138,12 @@ export const PRODUCTS: Product[] = [
       "https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=700&q=85",
     image2:
       "https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=700&q=85",
+    galleryImages: [
+      "https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1485968579580-b6d095142e6e?auto=format&fit=crop&w=700&q=85",
+    ],
   },
   {
     id: 5,
@@ -127,6 +158,12 @@ export const PRODUCTS: Product[] = [
       "https://images.unsplash.com/photo-1539008835657-9e8e9680c956?auto=format&fit=crop&w=700&q=85",
     image2:
       "https://images.unsplash.com/photo-1566174053879-31528523f8ae?auto=format&fit=crop&w=700&q=85",
+    galleryImages: [
+      "https://images.unsplash.com/photo-1566174053879-31528523f8ae?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=700&q=85",
+    ],
   },
   {
     id: 6,
@@ -142,6 +179,12 @@ export const PRODUCTS: Product[] = [
       "https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=700&q=85",
     image2:
       "https://images.unsplash.com/photo-1485968579580-b6d095142e6e?auto=format&fit=crop&w=700&q=85",
+    galleryImages: [
+      "https://images.unsplash.com/photo-1485968579580-b6d095142e6e?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1566174053879-31528523f8ae?auto=format&fit=crop&w=700&q=85",
+    ],
   },
   {
     id: 7,
@@ -156,6 +199,12 @@ export const PRODUCTS: Product[] = [
       "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=700&q=85",
     image2:
       "https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=700&q=85",
+    galleryImages: [
+      "https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1539008835657-9e8e9680c956?auto=format&fit=crop&w=700&q=85",
+    ],
   },
   {
     id: 8,
@@ -170,6 +219,12 @@ export const PRODUCTS: Product[] = [
       "https://images.unsplash.com/photo-1566174053879-31528523f8ae?auto=format&fit=crop&w=700&q=85",
     image2:
       "https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=700&q=85",
+    galleryImages: [
+      "https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1539008835657-9e8e9680c956?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1485968579580-b6d095142e6e?auto=format&fit=crop&w=700&q=85",
+      "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=700&q=85",
+    ],
   },
 ];
 
@@ -257,6 +312,9 @@ export const INITIAL_ORDERS: Order[] = [
       { ...PRODUCTS[2], size: "M", qty: 1 },
     ],
     totalUSD: 340,
+    paymentMethod: "Card",
+    paymentStatus: "Paid",
+    orderDecision: "Accepted",
     status: "Dispatched",
     trackingCode: "OLV-EXP-88421",
     estimatedDelivery: "Dec 18, 2026",
@@ -292,6 +350,9 @@ export const INITIAL_ORDERS: Order[] = [
     shippingAddress: "42 Ward Place, Cinnamon Gardens, Colombo 07",
     items: [{ ...PRODUCTS[1], size: "S", qty: 1 }],
     totalUSD: 260,
+    paymentMethod: "Cash on Delivery",
+    paymentStatus: "Pay on Delivery",
+    orderDecision: "Accepted",
     status: "Delivered",
     trackingCode: "OLV-EXP-87910",
     estimatedDelivery: "Dec 10, 2026",
@@ -332,20 +393,20 @@ export const INITIAL_ORDERS: Order[] = [
     shippingAddress: "18 Flower Road, Colombo 03",
     items: [{ ...PRODUCTS[4], size: "M", qty: 1 }],
     totalUSD: 210,
-    status: "Atelier Tailoring",
+    paymentMethod: "Online Bank Transfer",
+    paymentStatus: "Pending Verification",
+    orderDecision: "Pending",
+    bankSlipImage:
+      "https://placehold.co/600x800/FAF5F3/59121C?text=Bank+Transfer+Slip%0AOLV-2026-1045%0A%24210.00",
+    status: "Order Placed",
     trackingCode: "Pending Dispatch",
     estimatedDelivery: "Dec 20, 2026",
     createdAt: "2026-12-16 09:10 AM",
     timeline: [
       {
         status: "Order Placed",
-        note: "Boutique parcel order confirmed.",
+        note: "Boutique parcel order confirmed. Bank transfer slip uploaded for verification.",
         timestamp: "Dec 16, 09:10 AM",
-      },
-      {
-        status: "Atelier Tailoring",
-        note: "Garment assigned to tailoring studio.",
-        timestamp: "Dec 16, 11:30 AM",
       },
     ],
   },

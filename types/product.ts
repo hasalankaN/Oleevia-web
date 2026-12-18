@@ -13,6 +13,20 @@ export type OrderStatus =
   | "Dispatched"
   | "Delivered";
 
+export type PaymentMethod =
+  | "Cash on Delivery"
+  | "Online Bank Transfer"
+  | "Card";
+
+export type PaymentStatus =
+  | "Pending Verification"
+  | "Verified"
+  | "Pay on Delivery"
+  | "Paid"
+  | "Rejected";
+
+export type OrderDecision = "Pending" | "Accepted" | "Rejected";
+
 export interface CategoryItem {
   id: string;
   name: string;
@@ -34,6 +48,8 @@ export interface Product {
   description: string;
   image1: string;
   image2: string;
+  galleryImages?: string[];
+  descriptionImages?: string[];
 }
 
 export interface CartItem extends Product {
@@ -61,11 +77,23 @@ export interface CustomerAccount {
 
 export type SnowIntensity = "gentle" | "festive" | "blizzard";
 
+export interface BankAccountDetail {
+  id: string;
+  bankName: string;
+  branch: string;
+  accountName: string;
+  accountNumber: string;
+  notes?: string;
+  active: boolean;
+}
+
 export interface AppSettings {
   christmasThemeEnabled: boolean;
   snowIntensity: SnowIntensity;
   showHolidayBanner: boolean;
   holidayBannerText: string;
+  enabledPaymentMethods?: PaymentMethod[];
+  bankAccounts?: BankAccountDetail[];
 }
 
 export interface OrderTimelineEntry {
@@ -82,6 +110,10 @@ export interface Order {
   shippingAddress: string;
   items: CartItem[];
   totalUSD: number;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  orderDecision: OrderDecision;
+  bankSlipImage?: string;
   status: OrderStatus;
   trackingCode: string;
   estimatedDelivery: string;

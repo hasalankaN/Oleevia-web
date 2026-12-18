@@ -10,6 +10,8 @@ import {
   formatRawAmount,
   useStorefrontStore,
 } from "@/store/storefrontStore";
+import type { PaymentMethod } from "@/types/product";
+import { PaymentMethodSelector } from "../checkout/PaymentMethodSelector";
 
 export function BagCheckoutSection() {
   const router = useRouter();
@@ -25,6 +27,9 @@ export function BagCheckoutSection() {
   const [customerEmail, setCustomerEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [shippingAddress, setShippingAddress] = useState("");
+  const [paymentMethod, setPaymentMethod] =
+    useState<PaymentMethod>("Cash on Delivery");
+  const [bankSlipImage, setBankSlipImage] = useState("");
 
   useEffect(() => {
     if (customerUser) {
@@ -48,11 +53,19 @@ export function BagCheckoutSection() {
       return;
     }
 
+    if (paymentMethod === "Online Bank Transfer" && !bankSlipImage) {
+      showToast("Please upload your bank transfer slip before placing the order");
+
+      return;
+    }
+
     const newOrder = placeOrder({
       customerName,
       customerEmail,
       phone,
       shippingAddress,
+      paymentMethod,
+      bankSlipImage,
     });
 
     if (newOrder) {
@@ -245,6 +258,13 @@ export function BagCheckoutSection() {
                   className="w-full px-3.5 py-2.5 rounded-xl bg-blush-50 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
                 />
               </div>
+
+              <PaymentMethodSelector
+                paymentMethod={paymentMethod}
+                onPaymentMethodChange={setPaymentMethod}
+                bankSlipImage={bankSlipImage}
+                onBankSlipChange={setBankSlipImage}
+              />
 
               <div className="pt-2 space-y-2 border-t border-burgundy/10">
                 <div className="flex items-center justify-between text-xs text-burgundy/75">
