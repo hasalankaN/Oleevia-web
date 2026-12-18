@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 
 import Link from "next/link";
 
@@ -10,11 +10,44 @@ import {
   useStorefrontStore,
 } from "@/store/storefrontStore";
 
+const HERO_SLIDES = [
+  {
+    src: "https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=1000&q=85",
+    alt: "Woman in elegant blush silk evening dress",
+    fallback:
+      "https://placehold.co/800x1000/EAD0C8/59121C?text=Oleeviya+Editorial+1",
+  },
+  {
+    src: "https://images.unsplash.com/photo-1566174053879-31528523f8ae?auto=format&fit=crop&w=1000&q=85",
+    alt: "Draped satin evening gown editorial",
+    fallback:
+      "https://placehold.co/800x1000/EAD0C8/59121C?text=Oleeviya+Editorial+2",
+  },
+  {
+    src: "https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=1000&q=85",
+    alt: "Romantic everyday luxury silhouette",
+    fallback:
+      "https://placehold.co/800x1000/EAD0C8/59121C?text=Oleeviya+Editorial+3",
+  },
+];
+
+const SLIDE_INTERVAL_MS = 4500;
+
 export function HeroSection() {
   const openQuickView = useStorefrontStore((s) => s.openQuickView);
   const currency = useStorefrontStore((s) => s.currency);
   const products = useStorefrontStore((s) => s.products);
   const featuredPiece = products[0];
+
+  const [activeSlide, setActiveSlide] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length);
+    }, SLIDE_INTERVAL_MS);
+
+    return () => clearInterval(timer);
+  }, []);
 
   return (
     <section className="relative pt-6 pb-16 sm:pt-10 sm:pb-20 lg:pt-12 lg:pb-24 bg-blush-100 overflow-hidden flex items-center">
@@ -109,25 +142,58 @@ export function HeroSection() {
             </div>
           </div>
 
-          {/* Right Asymmetric Editorial Imagery */}
+          {/* Right Asymmetric Editorial Imagery (3-Image Smooth Video-Like Reel) */}
           <div className="lg:col-span-6 relative order-1 lg:order-2">
             <div className="relative mx-auto max-w-md lg:max-w-none">
               <div className="img-curtain reveal-up overflow-hidden rounded-[28px] sm:rounded-3xl shadow-2xl shadow-burgundy/15 aspect-[4/5] bg-blush-200 relative">
-                <img
-                  src="https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=1000&q=85"
-                  onError={(e) => {
-                    e.currentTarget.src =
-                      "https://placehold.co/800x1000/EAD0C8/59121C?text=Oleeviya+Editorial";
-                  }}
-                  alt="Woman in elegant blush silk evening dress"
-                  className="w-full h-full object-cover object-center transition-transform duration-1000 hover:scale-105"
-                />
+                {HERO_SLIDES.map((slide, idx) => {
+                  const isActive = idx === activeSlide;
+
+                  return (
+                    <img
+                      key={slide.src}
+                      src={slide.src}
+                      onError={(e) => {
+                        e.currentTarget.src = slide.fallback;
+                      }}
+                      alt={slide.alt}
+                      className={`absolute inset-0 w-full h-full object-cover object-center transition-all ease-out ${
+                        isActive
+                          ? "opacity-100 scale-105 duration-[4500ms]"
+                          : "opacity-0 scale-100 duration-[1400ms]"
+                      }`}
+                      style={{
+                        transitionProperty: "opacity, transform",
+                        transitionDuration: isActive
+                          ? "1400ms, 5200ms"
+                          : "1400ms, 1400ms",
+                      }}
+                    />
+                  );
+                })}
+
+                {/* Subtle Cinematic Progress Indicators */}
+                <div className="absolute top-4 right-4 z-10 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-blush-50/45 backdrop-blur-md">
+                  {HERO_SLIDES.map((slide, idx) => (
+                    <button
+                      key={slide.src}
+                      type="button"
+                      onClick={() => setActiveSlide(idx)}
+                      aria-label={`Show editorial image ${idx + 1}`}
+                      className={`h-1.5 rounded-full transition-all duration-500 ${
+                        idx === activeSlide
+                          ? "w-6 bg-burgundy"
+                          : "w-1.5 bg-burgundy/40 hover:bg-burgundy/70"
+                      }`}
+                    />
+                  ))}
+                </div>
 
                 {/* Mobile Quick-View Pill on Hero Card */}
                 {featuredPiece && (
                   <button
                     onClick={() => openQuickView(featuredPiece.id)}
-                    className="sm:hidden absolute bottom-4 inset-x-4 px-4 py-3 rounded-2xl bg-blush-50/90 backdrop-blur-md border border-burgundy/10 flex items-center justify-between text-left shadow-lg active:scale-[0.98] transition"
+                    className="sm:hidden relative z-10 mt-auto mx-4 mb-4 w-[calc(100%-2rem)] top-[calc(100%-5.25rem)] px-4 py-3 rounded-2xl bg-blush-50/90 backdrop-blur-md border border-burgundy/10 flex items-center justify-between text-left shadow-lg active:scale-[0.98] transition"
                   >
                     <div>
                       <p className="font-serif italic text-base text-burgundy leading-tight">
@@ -161,7 +227,7 @@ export function HeroSection() {
               {featuredPiece && (
                 <button
                   onClick={() => openQuickView(featuredPiece.id)}
-                  className="hidden sm:block text-left absolute -bottom-8 -left-6 lg:-left-10 w-48 p-3 rounded-2xl bg-blush-50/95 backdrop-blur-md shadow-xl border border-burgundy/10 animate-float hover:scale-[1.03] transition"
+                  className="hidden sm:block z-10 text-left absolute -bottom-8 -left-6 lg:-left-10 w-48 p-3 rounded-2xl bg-blush-50/95 backdrop-blur-md shadow-xl border border-burgundy/10 animate-float hover:scale-[1.03] transition"
                 >
                   <div className="overflow-hidden rounded-xl aspect-[3/4] mb-2.5 bg-blush-200">
                     <img

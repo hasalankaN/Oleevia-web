@@ -22,8 +22,9 @@ Currently, the application runs in **client-side demo mode** using **Zustand + `
 - **Admin Portal (`/admin/*`)**
   - `/admin/dashboard` — KPI summary (Revenue, Active Orders, Categories, Products) & recent orders
   - `/admin/categories` — Create, edit, delete categories & toggle `featured`
-  - `/admin/products` — Create, edit, delete products with **1 Main + 4 Gallery images** and **optional Description images**
-  - `/admin/orders` — Filter/search orders, inspect customer/items, update 5-stage tracking status, tracking code, and timeline notes
+  - `/admin/products` — Create, edit, delete products with **1 Main + 4 Gallery images**, **optional Description images**, and per-size stock counts
+  - `/admin/stock` — Dedicated Inventory & Stock Management view (filter `In Stock` / `Low Stock` / `Out of Stock`, adjust per-size quantities, bulk `Add Stock` / `Set Exact`)
+  - `/admin/orders` — Filter/search orders, inspect payment methods & bank transfer slips, accept/reject orders, and update 5-stage tracking status & timeline notes
   - `/admin/stories` — Create, edit, delete Story Highlights
   - `/admin/app-management` — Toggle Christmas snowfall theme, snow intensity, holiday banner text, and default currency
 - **Existing Network / Auth Scaffolding**
@@ -73,8 +74,8 @@ Matches `Product` in `types/product.ts` and `AdminProductsView.tsx`:
 | `image2` | `string (URL)` | Yes | Secondary hover image (auto-synced to `galleryImages[0] \|\| image1`) |
 | `galleryImages` | `string[] (JSON)` | No | **Up to 4 additional gallery image URLs** |
 | `descriptionImages` | `string[] (JSON)` | No | **Optional editorial/detail images** rendered under Description |
-| `sizes` | `string[]` | Yes | Available sizes: `["XS", "S", "M", "L"]` |
-| `stock` | `int` / JSON per size | Recommended | Recommended for real inventory control |
+| `sizes` | `string[]` | Yes | Per-item custom sizes (e.g. `["XS", "S", "M", "L"]`, `["S", "M", "L", "XL"]`, or `["Free Size"]`) |
+| `stockBySize` | `JSON (Record<string, number>)` | Yes | Per-size inventory counts keyed by each item's `sizes` (`number >= 0`); total `0` marks product as Out of Stock |
 | `isActive` | `boolean` | Recommended | Soft-delete / archive support |
 | `createdAt` / `updatedAt` | `DateTime` | Yes | Timestamps |
 
@@ -228,9 +229,12 @@ Currently `AdminProductsView.tsx` converts uploaded files to base64 Data URLs vi
 | `PATCH` | `/api/admin/categories/:id` | Update category (if `name` changes, cascade update to products in that category) |
 | `DELETE` | `/api/admin/categories/:id` | Delete category (prevent or reassign products if any exist) |
 | **Products** | | |
-| `POST` | `/api/admin/products` | Create product (`1` main `image1`, up to `4` `galleryImages`, optional `descriptionImages`, `price`, `priceLKR`) |
-| `PATCH` | `/api/admin/products/:id` | Update product details & images |
+| `POST` | `/api/admin/products` | Create product (`1` main `image1`, up to `4` `galleryImages`, optional `descriptionImages`, `stockBySize`, `price`, `priceLKR`) |
+| `PATCH` | `/api/admin/products/:id` | Update product details, images, & stock |
 | `DELETE` | `/api/admin/products/:id` | Delete / archive product |
+| **Stock / Inventory** | | |
+| `GET` | `/api/admin/stock` | List all products with per-size stock levels & filter by `in_stock`, `low_stock`, `out_of_stock` |
+| `PATCH` | `/api/admin/stock/:productId` | Set exact per-item sizes & stock (`{ sizes, stockBySize }`) or add/increment stock (`{ mode: "add", deltaBySize }`) |
 | **Orders** | | |
 | `GET` | `/api/admin/orders` | List all orders with `?status=`, `?decision=Pending`, and `?search=` filters |
 | `PATCH` | `/api/admin/orders/:id/review` | Verify receipt/slip (`slipInspected: true` required for bank transfers) & accept/reject order (`orderDecision`: `"Accepted" \| "Rejected"`), updating `paymentStatus` & appending timeline entry |
@@ -269,7 +273,10 @@ Currently `AdminProductsView.tsx` converts uploaded files to base64 Data URLs vi
    - Customers must be able to place orders (both via `/customer/bag` and directly from `/customer/products/[id]`) **without logging in**.
    - Anyone with a valid Order ID (`OLV-2026-XXXX`) can view tracking progress at `/customer/orders`.
    - Security note: On public guest tracking (`GET /api/orders/track/:orderId`), consider masking sensitive PII (e.g., partial phone/address) or requiring email/phone verification if strict privacy is needed.
-6. **Category Cascade Rename:**
+6. **Stock Validation & Atomic Deduction:**
+   - On `POST /api/orders`, validate inside a database transaction that `product.stockBySize[item.size] >= item.qty` for every line item; reject with `409 Conflict` if insufficient stock or out of stock.
+   - Atomically decrement `stockBySize[item.size]` on order placement, and restore stock if an admin rejects/cancels an order.
+7. **Category Cascade Rename:**
    - If an admin renames a category, either reference categories by `categoryId` in SQL or update matching products so category filters stay consistent.
 
 ---

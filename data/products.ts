@@ -79,6 +79,8 @@ export const PRODUCTS: Product[] = [
       "https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=900&q=85",
       "https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=900&q=85",
     ],
+    stockBySize: { XS: 4, S: 9, M: 7, L: 3 },
+    sizes: ["XS", "S", "M", "L"],
   },
   {
     id: 2,
@@ -102,6 +104,8 @@ export const PRODUCTS: Product[] = [
     descriptionImages: [
       "https://images.unsplash.com/photo-1539008835657-9e8e9680c956?auto=format&fit=crop&w=900&q=85",
     ],
+    stockBySize: { XS: 1, S: 2, M: 1, L: 0 },
+    sizes: ["XS", "S", "M", "L"],
   },
   {
     id: 3,
@@ -123,6 +127,8 @@ export const PRODUCTS: Product[] = [
       "https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=700&q=85",
       "https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=700&q=85",
     ],
+    stockBySize: { S: 6, M: 5, L: 4, XL: 3 },
+    sizes: ["S", "M", "L", "XL"],
   },
   {
     id: 4,
@@ -144,6 +150,8 @@ export const PRODUCTS: Product[] = [
       "https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=700&q=85",
       "https://images.unsplash.com/photo-1485968579580-b6d095142e6e?auto=format&fit=crop&w=700&q=85",
     ],
+    stockBySize: { XS: 0, S: 0, M: 0, L: 0 },
+    sizes: ["XS", "S", "M", "L"],
   },
   {
     id: 5,
@@ -164,6 +172,8 @@ export const PRODUCTS: Product[] = [
       "https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=700&q=85",
       "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=700&q=85",
     ],
+    stockBySize: { XS: 2, S: 5, M: 0, L: 2 },
+    sizes: ["XS", "S", "M", "L"],
   },
   {
     id: 6,
@@ -185,6 +195,8 @@ export const PRODUCTS: Product[] = [
       "https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=700&q=85",
       "https://images.unsplash.com/photo-1566174053879-31528523f8ae?auto=format&fit=crop&w=700&q=85",
     ],
+    stockBySize: { "Free Size": 12 },
+    sizes: ["Free Size"],
   },
   {
     id: 7,
@@ -205,6 +217,8 @@ export const PRODUCTS: Product[] = [
       "https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=700&q=85",
       "https://images.unsplash.com/photo-1539008835657-9e8e9680c956?auto=format&fit=crop&w=700&q=85",
     ],
+    stockBySize: { XS: 1, S: 1, M: 1 },
+    sizes: ["XS", "S", "M"],
   },
   {
     id: 8,
@@ -225,6 +239,8 @@ export const PRODUCTS: Product[] = [
       "https://images.unsplash.com/photo-1485968579580-b6d095142e6e?auto=format&fit=crop&w=700&q=85",
       "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=700&q=85",
     ],
+    stockBySize: { XS: 2, S: 4, M: 3, L: 2, XL: 2 },
+    sizes: ["XS", "S", "M", "L", "XL"],
   },
 ];
 

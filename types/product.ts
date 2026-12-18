@@ -2,7 +2,9 @@ export type ProductCategory = string;
 
 export type CategoryFilter = "All" | string;
 
-export type ProductSize = "XS" | "S" | "M" | "L";
+export type ProductSize = string;
+
+export type SizeStock = Record<string, number>;
 
 export type CurrencyCode = "USD" | "LKR";
 
@@ -50,6 +52,8 @@ export interface Product {
   image2: string;
   galleryImages?: string[];
   descriptionImages?: string[];
+  sizes?: ProductSize[];
+  stockBySize?: SizeStock;
 }
 
 export interface CartItem extends Product {

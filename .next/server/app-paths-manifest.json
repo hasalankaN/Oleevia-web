@@ -1,5 +1,11 @@
 {
   "/page": "app/page.js",
   "/(main)/admin/page": "app/(main)/admin/page.js",
-  "/(main)/admin/dashboard/page": "app/(main)/admin/dashboard/page.js"
+  "/(main)/admin/dashboard/page": "app/(main)/admin/dashboard/page.js",
+  "/(main)/customer/products/[id]/page": "app/(main)/customer/products/[id]/page.js",
+  "/(main)/customer/collections/page": "app/(main)/customer/collections/page.js",
+  "/(main)/customer/new-arrivals/page": "app/(main)/customer/new-arrivals/page.js",
+  "/(main)/admin/stock/page": "app/(main)/admin/stock/page.js",
+  "/(main)/admin/products/page": "app/(main)/admin/products/page.js",
+  "/(main)/admin/stories/page": "app/(main)/admin/stories/page.js"
 }

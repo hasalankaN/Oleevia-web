@@ -9,6 +9,11 @@ import {
   PRODUCTS,
   STORY_HIGHLIGHTS,
 } from "@/data/products";
+import {
+  getProductSizes,
+  getProductStockMap,
+  getSizeStock,
+} from "@/lib/stock";
 import type {
   AppSettings,
   BankAccountDetail,
@@ -24,6 +29,7 @@ import type {
   PaymentStatus,
   Product,
   ProductSize,
+  SizeStock,
   StoryHighlight,
 } from "@/types/product";
 
@@ -130,6 +136,16 @@ interface StorefrontState {
   addProduct: (product: Omit<Product, "id">) => void;
   updateProduct: (id: number, updates: Partial<Omit<Product, "id">>) => void;
   deleteProduct: (id: number) => void;
+  updateProductStock: (
+    productId: number,
+    stockBySize: SizeStock,
+    sizes?: ProductSize[]
+  ) => void;
+  adjustProductSizeStock: (
+    productId: number,
+    size: ProductSize,
+    delta: number
+  ) => void;
   addStory: (story: Omit<StoryHighlight, "id">) => void;
   updateStory: (
     id: string,
@@ -273,12 +289,30 @@ export const useStorefrontStore = create<StorefrontState>()(
 
         if (!product) return;
 
+        const available = getSizeStock(product, size);
+
+        if (available <= 0) {
+          get().showToast(`${product.name} (Size ${size}) is out of stock`);
+
+          return;
+        }
+
         const currentCart = get().cart;
         const existingIndex = currentCart.findIndex(
           (item) => item.id === productId && item.size === size
         );
 
         if (existingIndex >= 0) {
+          const currentQty = currentCart[existingIndex].qty;
+
+          if (currentQty + 1 > available) {
+            get().showToast(
+              `Only ${available} piece(s) left in ${product.name} (Size ${size})`
+            );
+
+            return;
+          }
+
           const updated = currentCart.map((item, idx) =>
             idx === existingIndex ? { ...item, qty: item.qty + 1 } : item
           );
@@ -292,8 +326,26 @@ export const useStorefrontStore = create<StorefrontState>()(
       },
 
       updateCartQty: (index, delta) => {
-        const updated = get()
-          .cart.map((item, idx) =>
+        const currentCart = get().cart;
+        const target = currentCart[index];
+
+        if (!target) return;
+
+        if (delta > 0) {
+          const product = get().products.find((p) => p.id === target.id);
+          const available = product ? getSizeStock(product, target.size) : 0;
+
+          if (target.qty + delta > available) {
+            get().showToast(
+              `Only ${available} piece(s) available in Size ${target.size}`
+            );
+
+            return;
+          }
+        }
+
+        const updated = currentCart
+          .map((item, idx) =>
             idx === index ? { ...item, qty: item.qty + delta } : item
           )
           .filter((item) => item.qty > 0);
@@ -375,8 +427,22 @@ export const useStorefrontStore = create<StorefrontState>()(
 
       placeOrder: (input) => {
         const currentCart = get().cart;
+        const currentProducts = get().products;
 
         if (currentCart.length === 0) return null;
+
+        for (const item of currentCart) {
+          const prod = currentProducts.find((p) => p.id === item.id);
+          const available = prod ? getSizeStock(prod, item.size) : 0;
+
+          if (available < item.qty) {
+            get().showToast(
+              `${item.name} (Size ${item.size}) only has ${available} left in stock`
+            );
+
+            return null;
+          }
+        }
 
         const totalUSD = currentCart.reduce(
           (sum, item) => sum + item.price * item.qty,
@@ -416,8 +482,26 @@ export const useStorefrontStore = create<StorefrontState>()(
           ],
         };
 
+        const updatedProducts = currentProducts.map((prod) => {
+          const orderedForProd = currentCart.filter((i) => i.id === prod.id);
+
+          if (orderedForProd.length === 0) return prod;
+
+          const nextStock = getProductStockMap(prod);
+
+          for (const item of orderedForProd) {
+            nextStock[item.size] = Math.max(
+              0,
+              nextStock[item.size] - item.qty
+            );
+          }
+
+          return { ...prod, stockBySize: nextStock };
+        });
+
         set((state) => ({
           orders: [newOrder, ...state.orders],
+          products: updatedProducts,
           cart: [],
         }));
 
@@ -428,6 +512,21 @@ export const useStorefrontStore = create<StorefrontState>()(
 
       placeDirectOrder: (input) => {
         if (input.items.length === 0) return null;
+
+        const currentProducts = get().products;
+
+        for (const item of input.items) {
+          const prod = currentProducts.find((p) => p.id === item.id);
+          const available = prod ? getSizeStock(prod, item.size) : 0;
+
+          if (available < item.qty) {
+            get().showToast(
+              `${item.name} (Size ${item.size}) only has ${available} left in stock`
+            );
+
+            return null;
+          }
+        }
 
         const totalUSD = input.items.reduce(
           (sum, item) => sum + item.price * item.qty,
@@ -467,8 +566,26 @@ export const useStorefrontStore = create<StorefrontState>()(
           ],
         };
 
+        const updatedProducts = currentProducts.map((prod) => {
+          const orderedForProd = input.items.filter((i) => i.id === prod.id);
+
+          if (orderedForProd.length === 0) return prod;
+
+          const nextStock = getProductStockMap(prod);
+
+          for (const item of orderedForProd) {
+            nextStock[item.size] = Math.max(
+              0,
+              nextStock[item.size] - item.qty
+            );
+          }
+
+          return { ...prod, stockBySize: nextStock };
+        });
+
         set((state) => ({
           orders: [newOrder, ...state.orders],
+          products: updatedProducts,
         }));
 
         get().showToast(`Order ${newOrder.id} placed successfully!`);
@@ -550,6 +667,56 @@ export const useStorefrontStore = create<StorefrontState>()(
           products: state.products.filter((p) => p.id !== id),
           wishlistIds: state.wishlistIds.filter((wid) => wid !== id),
           cart: state.cart.filter((item) => item.id !== id),
+        }));
+      },
+
+      updateProductStock: (productId, stockBySize, sizes) => {
+        const targetSizes =
+          sizes && sizes.length > 0
+            ? Array.from(new Set(sizes.map((s) => s.trim()).filter(Boolean)))
+            : Object.keys(stockBySize)
+                .map((s) => s.trim())
+                .filter(Boolean);
+
+        const sanitizedStock: SizeStock = {};
+
+        for (const sz of targetSizes) {
+          sanitizedStock[sz] = Math.max(0, Number(stockBySize[sz]) || 0);
+        }
+
+        set((state) => ({
+          products: state.products.map((p) =>
+            p.id === productId
+              ? {
+                  ...p,
+                  sizes: targetSizes,
+                  stockBySize: sanitizedStock,
+                }
+              : p
+          ),
+        }));
+      },
+
+      adjustProductSizeStock: (productId, size, delta) => {
+        set((state) => ({
+          products: state.products.map((p) => {
+            if (p.id !== productId) return p;
+
+            const currentSizes = getProductSizes(p);
+            const nextSizes = currentSizes.includes(size)
+              ? currentSizes
+              : [...currentSizes, size];
+            const current = getProductStockMap(p);
+
+            return {
+              ...p,
+              sizes: nextSizes,
+              stockBySize: {
+                ...current,
+                [size]: Math.max(0, (current[size] ?? 0) + delta),
+              },
+            };
+          }),
         }));
       },
 

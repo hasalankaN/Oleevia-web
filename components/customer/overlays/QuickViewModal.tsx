@@ -4,7 +4,13 @@ import React, { useEffect, useState } from "react";
 
 import Link from "next/link";
 
-import { PRODUCT_SIZES } from "@/data/products";
+import {
+  getFirstAvailableSize,
+  getProductSizes,
+  getProductStockMap,
+  getStockStatus,
+  getTotalStock,
+} from "@/lib/stock";
 import {
   formatProductPrice,
   useStorefrontStore,
@@ -23,7 +29,12 @@ export function QuickViewModal() {
 
   useEffect(() => {
     if (quickViewProductId !== null) {
-      setSelectedSize("S");
+      const target = products.find((p) => p.id === quickViewProductId);
+      const fallback = target ? getProductSizes(target)[0] : "S";
+
+      setSelectedSize(
+        (target && getFirstAvailableSize(target)) ?? fallback ?? "S"
+      );
       const frame = requestAnimationFrame(() => setIsVisible(true));
 
       return () => cancelAnimationFrame(frame);
@@ -32,7 +43,7 @@ export function QuickViewModal() {
     setIsVisible(false);
 
     return undefined;
-  }, [quickViewProductId]);
+  }, [quickViewProductId, products]);
 
   if (quickViewProductId === null) return null;
 
@@ -40,13 +51,23 @@ export function QuickViewModal() {
 
   if (!product) return null;
 
+  const itemSizes = getProductSizes(product);
+  const stockMap = getProductStockMap(product);
+  const totalStock = getTotalStock(product);
+  const stockStatus = getStockStatus(totalStock);
+  const activeSize = itemSizes.includes(selectedSize)
+    ? selectedSize
+    : (itemSizes[0] ?? selectedSize);
+  const selectedSizeStock = stockMap[activeSize] ?? 0;
+  const isOutOfStock = totalStock <= 0 || selectedSizeStock <= 0;
+
   const handleClose = () => {
     setIsVisible(false);
     setTimeout(() => closeQuickView(), 280);
   };
 
   const handleAddToBag = () => {
-    addToCart(product.id, selectedSize);
+    addToCart(product.id, activeSize);
     handleClose();
   };
 
@@ -115,6 +136,23 @@ export function QuickViewModal() {
                 <p className="font-serif text-xl md:text-2xl font-semibold md:font-normal text-burgundy md:text-burgundy/90 mt-1 md:mt-2">
                   {formatProductPrice(product, currency)}
                 </p>
+                <div className="mt-2">
+                  <span
+                    className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] uppercase tracking-wider font-semibold border ${
+                      totalStock <= 0
+                        ? "bg-red-50 text-red-800 border-red-200"
+                        : stockStatus === "low_stock"
+                          ? "bg-amber-50 text-amber-800 border-amber-200"
+                          : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                    }`}
+                  >
+                    {totalStock <= 0
+                      ? "Out of Stock"
+                      : stockStatus === "low_stock"
+                        ? `Low Stock • Only ${totalStock} left`
+                        : `In Stock • ${totalStock} available`}
+                  </span>
+                </div>
                 <p className="md:hidden text-[10px] text-burgundy/65 mt-2 bg-blush-100 inline-block px-2.5 py-1 rounded-full">
                   {product.fabric}
                 </p>
@@ -134,24 +172,34 @@ export function QuickViewModal() {
                 <span className="text-[11px] md:text-xs uppercase tracking-widest font-semibold md:font-normal text-burgundy md:text-burgundy/80">
                   Select Size
                 </span>
-                <span className="text-[10px] text-burgundy/60 md:hidden">
-                  True to size fit
+                <span className="text-[10px] text-burgundy/70">
+                  {selectedSizeStock <= 0
+                    ? `Size ${activeSize}: Out of stock`
+                    : `Size ${activeSize}: ${selectedSizeStock} left`}
                 </span>
               </div>
-              <div className="grid grid-cols-4 md:flex items-center gap-2.5">
-                {PRODUCT_SIZES.map((size) => (
-                  <button
-                    key={size}
-                    onClick={() => setSelectedSize(size)}
-                    className={`py-2.5 md:py-0 md:w-11 md:h-11 rounded-xl md:rounded-full text-xs font-semibold md:font-medium border transition ${
-                      selectedSize === size
-                        ? "bg-burgundy text-blush-100 border-burgundy"
-                        : "bg-blush-100/60 md:bg-transparent border-burgundy/15 md:border-burgundy/25 text-burgundy hover:border-burgundy"
-                    }`}
-                  >
-                    {size}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-2.5">
+                {itemSizes.map((size) => {
+                  const qty = stockMap[size] ?? 0;
+                  const sizeOut = qty <= 0;
+
+                  return (
+                    <button
+                      key={size}
+                      disabled={sizeOut}
+                      onClick={() => setSelectedSize(size)}
+                      className={`px-3.5 py-2.5 md:py-0 md:min-w-[48px] md:h-11 rounded-xl md:rounded-full text-xs font-semibold md:font-medium border transition ${
+                        sizeOut
+                          ? "bg-burgundy/5 border-burgundy/10 text-burgundy/35 line-through cursor-not-allowed"
+                          : activeSize === size
+                            ? "bg-burgundy text-blush-100 border-burgundy"
+                            : "bg-blush-100/60 md:bg-transparent border-burgundy/15 md:border-burgundy/25 text-burgundy hover:border-burgundy"
+                      }`}
+                    >
+                      {size}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -159,9 +207,10 @@ export function QuickViewModal() {
           <div className="mt-6 md:mt-8 space-y-2.5">
             <button
               onClick={handleAddToBag}
-              className="btn-liquid-dark w-full py-3.5 rounded-full text-[11px] md:text-xs uppercase tracking-[0.22em] font-semibold md:font-medium shadow-lg shadow-burgundy/20 active:scale-[0.98] transition"
+              disabled={isOutOfStock}
+              className="btn-liquid-dark w-full py-3.5 rounded-full text-[11px] md:text-xs uppercase tracking-[0.22em] font-semibold md:font-medium shadow-lg shadow-burgundy/20 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed transition"
             >
-              Add to Shopping Bag
+              {isOutOfStock ? "Out of Stock" : "Add to Shopping Bag"}
             </button>
             <Link
               href={`/customer/products/${product.id}`}

@@ -7,7 +7,14 @@ import { useRouter } from "next/navigation";
 
 import { ChevronLeft, ChevronRight, Heart, Minus, Plus, ShoppingBag, Sparkles } from "lucide-react";
 
-import { PRODUCT_SIZES, SHIPPING_THRESHOLD_USD } from "@/data/products";
+import { SHIPPING_THRESHOLD_USD } from "@/data/products";
+import {
+  getFirstAvailableSize,
+  getProductSizes,
+  getProductStockMap,
+  getStockStatus,
+  getTotalStock,
+} from "@/lib/stock";
 import {
   formatProductPrice,
   formatRawAmount,
@@ -51,10 +58,14 @@ export function ProductDetailSection({ productId }: ProductDetailSectionProps) {
 
   useEffect(() => {
     setActiveImageIndex(0);
-    setSelectedSize("S");
+    const fallback = product ? getProductSizes(product)[0] : "S";
+
+    setSelectedSize(
+      (product && getFirstAvailableSize(product)) ?? fallback ?? "S"
+    );
     setQuantity(1);
     setIsOrderPanelOpen(false);
-  }, [productId]);
+  }, [productId, product]);
 
   useEffect(() => {
     if (customerUser) {
@@ -122,10 +133,22 @@ export function ProductDetailSection({ productId }: ProductDetailSectionProps) {
   }
 
   const isWishlisted = wishlistIds.includes(product.id);
+  const itemSizes = getProductSizes(product);
+  const stockMap = getProductStockMap(product);
+  const totalStock = getTotalStock(product);
+  const stockStatus = getStockStatus(totalStock);
+  const activeSize = itemSizes.includes(selectedSize)
+    ? selectedSize
+    : (itemSizes[0] ?? selectedSize);
+  const selectedSizeStock = stockMap[activeSize] ?? 0;
+  const isSelectedSizeOut = selectedSizeStock <= 0;
+  const isCompletelyOut = totalStock <= 0;
+  const safeQuantity =
+    selectedSizeStock > 0 ? Math.min(quantity, selectedSizeStock) : 1;
   const safeIndex =
     activeImageIndex < galleryList.length ? activeImageIndex : 0;
   const activeImage = galleryList[safeIndex] ?? product.image1;
-  const orderTotalUSD = product.price * quantity;
+  const orderTotalUSD = product.price * safeQuantity;
 
   const handlePrevImage = () => {
     setActiveImageIndex((prev) =>
@@ -140,8 +163,14 @@ export function ProductDetailSection({ productId }: ProductDetailSectionProps) {
   };
 
   const handleAddToBag = () => {
-    for (let i = 0; i < quantity; i += 1) {
-      addToCart(product.id, selectedSize);
+    if (isSelectedSizeOut || isCompletelyOut) {
+      showToast("This size is currently out of stock");
+
+      return;
+    }
+
+    for (let i = 0; i < safeQuantity; i += 1) {
+      addToCart(product.id, activeSize);
     }
 
     openCart();
@@ -149,6 +178,12 @@ export function ProductDetailSection({ productId }: ProductDetailSectionProps) {
 
   const handleDirectOrderSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    if (isSelectedSizeOut || isCompletelyOut) {
+      showToast("This size is currently out of stock");
+
+      return;
+    }
 
     if (paymentMethod === "Online Bank Transfer" && !bankSlipImage) {
       showToast("Please upload your bank transfer slip before placing the order");
@@ -163,7 +198,7 @@ export function ProductDetailSection({ productId }: ProductDetailSectionProps) {
       shippingAddress,
       paymentMethod,
       bankSlipImage,
-      items: [{ ...product, size: selectedSize, qty: quantity }],
+      items: [{ ...product, size: activeSize, qty: safeQuantity }],
     });
 
     if (newOrder) {
@@ -271,9 +306,26 @@ export function ProductDetailSection({ productId }: ProductDetailSectionProps) {
               <h1 className="font-serif text-3xl sm:text-5xl text-burgundy mt-1">
                 {product.name}
               </h1>
-              <p className="font-serif text-2xl sm:text-3xl text-burgundy/90 mt-2">
-                {formatProductPrice(product, currency)}
-              </p>
+              <div className="flex flex-wrap items-center gap-3 mt-2">
+                <p className="font-serif text-2xl sm:text-3xl text-burgundy/90">
+                  {formatProductPrice(product, currency)}
+                </p>
+                <span
+                  className={`px-3 py-1 rounded-full text-[11px] uppercase tracking-wider font-semibold border ${
+                    isCompletelyOut
+                      ? "bg-red-50 text-red-800 border-red-200"
+                      : stockStatus === "low_stock"
+                        ? "bg-amber-50 text-amber-800 border-amber-200"
+                        : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                  }`}
+                >
+                  {isCompletelyOut
+                    ? "Out of Stock"
+                    : stockStatus === "low_stock"
+                      ? `Low Stock • Only ${totalStock} left`
+                      : `In Stock • ${totalStock} available`}
+                </span>
+              </div>
             </div>
 
             <p className="text-sm sm:text-base text-burgundy/80 leading-relaxed font-light">
@@ -302,25 +354,47 @@ export function ProductDetailSection({ productId }: ProductDetailSectionProps) {
                   <span className="text-xs uppercase tracking-widest font-medium text-burgundy">
                     Select Size
                   </span>
-                  <span className="text-[11px] text-burgundy/60">
-                    True to size fit
+                  <span
+                    className={`text-[11px] font-medium ${
+                      isSelectedSizeOut ? "text-red-700" : "text-burgundy/70"
+                    }`}
+                  >
+                    {isSelectedSizeOut
+                      ? `Size ${activeSize}: Out of stock`
+                      : `Size ${activeSize}: ${selectedSizeStock} in stock`}
                   </span>
                 </div>
-                <div className="grid grid-cols-4 sm:flex items-center gap-2.5">
-                  {PRODUCT_SIZES.map((size) => (
-                    <button
-                      key={size}
-                      type="button"
-                      onClick={() => setSelectedSize(size)}
-                      className={`py-2.5 sm:py-0 sm:w-12 sm:h-12 rounded-xl sm:rounded-full text-xs font-semibold border transition ${
-                        selectedSize === size
-                          ? "bg-burgundy text-blush-100 border-burgundy"
-                          : "border-burgundy/25 text-burgundy hover:border-burgundy"
-                      }`}
-                    >
-                      {size}
-                    </button>
-                  ))}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {itemSizes.map((size) => {
+                    const sizeQty = stockMap[size] ?? 0;
+                    const sizeOut = sizeQty <= 0;
+
+                    return (
+                      <button
+                        key={size}
+                        type="button"
+                        disabled={sizeOut}
+                        onClick={() => {
+                          setSelectedSize(size);
+                          setQuantity(1);
+                        }}
+                        className={`px-3.5 py-2 sm:py-1.5 min-w-[54px] rounded-xl sm:rounded-2xl text-xs font-semibold border transition flex flex-col items-center leading-tight ${
+                          sizeOut
+                            ? "bg-burgundy/5 border-burgundy/10 text-burgundy/35 cursor-not-allowed"
+                            : activeSize === size
+                              ? "bg-burgundy text-blush-100 border-burgundy"
+                              : "border-burgundy/25 text-burgundy hover:border-burgundy"
+                        }`}
+                      >
+                        <span className={sizeOut ? "line-through" : ""}>
+                          {size}
+                        </span>
+                        <span className="text-[9px] font-normal opacity-75">
+                          {sizeOut ? "Out" : `${sizeQty}`}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -331,20 +405,28 @@ export function ProductDetailSection({ productId }: ProductDetailSectionProps) {
                 <div className="inline-flex w-full sm:w-auto items-center justify-between border border-burgundy/25 rounded-full px-3 h-11 sm:h-12 bg-blush-100/40">
                   <button
                     type="button"
+                    disabled={isSelectedSizeOut || safeQuantity <= 1}
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                     aria-label="Decrease quantity"
-                    className="p-1 text-burgundy hover:opacity-70"
+                    className="p-1 text-burgundy hover:opacity-70 disabled:opacity-40"
                   >
                     <Minus className="w-3.5 h-3.5" />
                   </button>
                   <span className="px-3 text-sm font-semibold text-burgundy">
-                    {quantity}
+                    {isSelectedSizeOut ? 0 : safeQuantity}
                   </span>
                   <button
                     type="button"
-                    onClick={() => setQuantity((q) => q + 1)}
+                    disabled={
+                      isSelectedSizeOut || safeQuantity >= selectedSizeStock
+                    }
+                    onClick={() =>
+                      setQuantity((q) =>
+                        Math.min(selectedSizeStock, q + 1)
+                      )
+                    }
                     aria-label="Increase quantity"
-                    className="p-1 text-burgundy hover:opacity-70"
+                    className="p-1 text-burgundy hover:opacity-70 disabled:opacity-40"
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
@@ -357,20 +439,24 @@ export function ProductDetailSection({ productId }: ProductDetailSectionProps) {
               <div className="flex flex-col sm:flex-row gap-3">
                 <button
                   type="button"
+                  disabled={isCompletelyOut || isSelectedSizeOut}
                   onClick={() => setIsOrderPanelOpen((prev) => !prev)}
-                  className="btn-liquid-dark flex-1 py-4 rounded-full text-xs uppercase tracking-[0.22em] font-medium shadow-lg shadow-burgundy/15 flex items-center justify-center gap-2"
+                  className="btn-liquid-dark flex-1 py-4 rounded-full text-xs uppercase tracking-[0.22em] font-medium shadow-lg shadow-burgundy/15 disabled:opacity-45 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   <Sparkles className="w-4 h-4" />
                   <span>
-                    {isOrderPanelOpen
-                      ? "Hide Order Form"
-                      : `Place Order Now • ${formatRawAmount(orderTotalUSD, currency)}`}
+                    {isCompletelyOut || isSelectedSizeOut
+                      ? "Out of Stock"
+                      : isOrderPanelOpen
+                        ? "Hide Order Form"
+                        : `Place Order Now • ${formatRawAmount(orderTotalUSD, currency)}`}
                   </span>
                 </button>
                 <button
                   type="button"
+                  disabled={isCompletelyOut || isSelectedSizeOut}
                   onClick={handleAddToBag}
-                  className="px-6 py-4 rounded-full border border-burgundy text-xs uppercase tracking-[0.2em] font-medium text-burgundy hover:bg-burgundy hover:text-blush-100 transition flex items-center justify-center gap-2"
+                  className="px-6 py-4 rounded-full border border-burgundy text-xs uppercase tracking-[0.2em] font-medium text-burgundy hover:bg-burgundy hover:text-blush-100 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center gap-2"
                 >
                   <ShoppingBag className="w-4 h-4" />
                   <span>Add to Bag</span>
@@ -410,7 +496,7 @@ export function ProductDetailSection({ productId }: ProductDetailSectionProps) {
                   </div>
                   <div className="text-right text-xs text-burgundy/75">
                     <p className="font-semibold text-burgundy">
-                      Size {selectedSize} &bull; Qty {quantity}
+                      Size {activeSize} &bull; Qty {safeQuantity}
                     </p>
                     <p>{formatRawAmount(orderTotalUSD, currency)}</p>
                   </div>

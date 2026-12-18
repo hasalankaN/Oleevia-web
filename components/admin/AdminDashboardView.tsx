@@ -5,6 +5,7 @@ import React from "react";
 import Link from "next/link";
 
 import {
+  Boxes,
   FolderKanban,
   Package,
   Plus,
@@ -14,6 +15,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 
+import { getStockStatus, getTotalStock } from "@/lib/stock";
 import { useStorefrontStore } from "@/store/storefrontStore";
 
 export function AdminDashboardView() {
@@ -25,6 +27,13 @@ export function AdminDashboardView() {
 
   const totalRevenue = orders.reduce((sum, o) => sum + o.totalUSD, 0);
   const activeOrders = orders.filter((o) => o.status !== "Delivered").length;
+  const lowOrOutCount = products.filter(
+    (p) => getStockStatus(getTotalStock(p)) !== "in_stock"
+  ).length;
+  const totalStockUnits = products.reduce(
+    (sum, p) => sum + getTotalStock(p),
+    0
+  );
 
   const stats = [
     {
@@ -51,7 +60,7 @@ export function AdminDashboardView() {
     {
       label: "Products",
       value: String(products.length),
-      sub: "Curated garments",
+      sub: `${totalStockUnits} total units in stock`,
       icon: ShoppingBag,
       href: "/admin/products",
     },
@@ -86,6 +95,15 @@ export function AdminDashboardView() {
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>Stories ({stories.length})</span>
+          </Link>
+          <Link
+            href="/admin/stock"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-blush-100 border border-burgundy/15 text-xs font-medium text-burgundy hover:bg-burgundy hover:text-blush-100 transition"
+          >
+            <Boxes className="w-3.5 h-3.5" />
+            <span>
+              Stock Alerts ({lowOrOutCount})
+            </span>
           </Link>
           <Link
             href="/admin/categories"

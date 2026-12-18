@@ -8,8 +8,18 @@ import { ExternalLink, ImagePlus, Pencil, Plus, Search, Trash2, Upload, X } from
 
 import { LKR_EXCHANGE_RATE } from "@/data/products";
 import { readFileAsOptimizedDataUrl } from "@/lib/imageUpload";
+import {
+  DEFAULT_PRODUCT_SIZES,
+  DEFAULT_SIZE_STOCK,
+  PRESET_SIZES,
+  getProductSizes,
+  getProductStockMap,
+  getStockStatus,
+  getTotalStock,
+} from "@/lib/stock";
 import { useStorefrontStore } from "@/store/storefrontStore";
-import type { Product } from "@/types/product";
+
+import type { Product, ProductSize, SizeStock } from "@/types/product";
 
 const GALLERY_SLOT_COUNT = 4;
 
@@ -53,6 +63,12 @@ export function AdminProductsView() {
     "",
   ]);
   const [descriptionImages, setDescriptionImages] = useState<string[]>([]);
+  const [sizes, setSizes] = useState<ProductSize[]>([...DEFAULT_PRODUCT_SIZES]);
+  const [stockBySize, setStockBySize] = useState<SizeStock>({
+    ...DEFAULT_SIZE_STOCK,
+  });
+  const [newSizeLabel, setNewSizeLabel] = useState("");
+  const [newSizeQty, setNewSizeQty] = useState("5");
 
   const filteredProducts = products.filter((p) => {
     const matchCat = filterCat === "All" || p.category === filterCat;
@@ -73,6 +89,10 @@ export function AdminProductsView() {
     setMainImage(DEFAULT_MAIN_IMAGE);
     setGalleryImages(["", "", "", ""]);
     setDescriptionImages([]);
+    setSizes([...DEFAULT_PRODUCT_SIZES]);
+    setStockBySize({ ...DEFAULT_SIZE_STOCK });
+    setNewSizeLabel("");
+    setNewSizeQty("5");
     setIsModalOpen(true);
   };
 
@@ -91,7 +111,47 @@ export function AdminProductsView() {
       )
     );
     setDescriptionImages(product.descriptionImages ?? []);
+    setSizes(getProductSizes(product));
+    setStockBySize(getProductStockMap(product));
+    setNewSizeLabel("");
+    setNewSizeQty("5");
     setIsModalOpen(true);
+  };
+
+  const handleAddSize = (label: string, initialQty = 5) => {
+    const clean = label.trim();
+
+    if (!clean) return;
+
+    if (sizes.some((s) => s.toLowerCase() === clean.toLowerCase())) {
+      showToast(`Size "${clean}" is already added to this item`);
+
+      return;
+    }
+
+    setSizes((prev) => [...prev, clean]);
+    setStockBySize((prev) => ({
+      ...prev,
+      [clean]: Math.max(0, Number(initialQty) || 0),
+    }));
+    setNewSizeLabel("");
+  };
+
+  const handleRemoveSize = (label: string) => {
+    if (sizes.length <= 1) {
+      showToast("Each product must have at least one size");
+
+      return;
+    }
+
+    setSizes((prev) => prev.filter((s) => s !== label));
+    setStockBySize((prev) => {
+      const next = { ...prev };
+
+      delete next[label];
+
+      return next;
+    });
   };
 
   const handleGallerySlotChange = (index: number, value: string) => {
@@ -151,6 +211,12 @@ export function AdminProductsView() {
       .map((url) => url.trim())
       .filter(Boolean);
     const hoverImage = cleanGallery[0] || cleanMain;
+    const cleanSizes = sizes.length > 0 ? sizes : [...DEFAULT_PRODUCT_SIZES];
+    const cleanStock: SizeStock = {};
+
+    for (const sz of cleanSizes) {
+      cleanStock[sz] = Math.max(0, Number(stockBySize[sz]) || 0);
+    }
 
     if (editingProduct) {
       updateProduct(editingProduct.id, {
@@ -164,6 +230,8 @@ export function AdminProductsView() {
         image2: hoverImage,
         galleryImages: cleanGallery,
         descriptionImages: cleanDescImages,
+        sizes: cleanSizes,
+        stockBySize: cleanStock,
       });
       showToast(`Updated "${name.trim()}"`);
     } else {
@@ -180,6 +248,8 @@ export function AdminProductsView() {
         image2: hoverImage,
         galleryImages: cleanGallery,
         descriptionImages: cleanDescImages,
+        sizes: cleanSizes,
+        stockBySize: cleanStock,
       });
       showToast(`Added "${name.trim()}" to catalog`);
     }
@@ -246,6 +316,9 @@ export function AdminProductsView() {
             (product.image2 && product.image2 !== product.image1 ? 1 : 0);
           const descPhotoCount =
             product.descriptionImages?.filter(Boolean).length ?? 0;
+          const totalStock = getTotalStock(product);
+          const stockStatus = getStockStatus(totalStock);
+          const itemSizes = getProductSizes(product);
 
           return (
             <div
@@ -261,6 +334,19 @@ export function AdminProductsView() {
                   />
                   <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-blush-50/90 text-[10px] font-semibold uppercase tracking-wider text-burgundy">
                     {product.category}
+                  </span>
+                  <span
+                    className={`absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full text-[10px] font-semibold ${
+                      stockStatus === "out_of_stock"
+                        ? "bg-red-600 text-white"
+                        : stockStatus === "low_stock"
+                          ? "bg-amber-500 text-white"
+                          : "bg-blush-50/90 text-burgundy"
+                    }`}
+                  >
+                    {stockStatus === "out_of_stock"
+                      ? "Out of Stock"
+                      : `${totalStock} in stock`}
                   </span>
                   <span className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-full bg-burgundy/85 text-blush-100 text-[10px] font-medium">
                     1 Main + {galleryCount} Gallery
@@ -279,6 +365,9 @@ export function AdminProductsView() {
                   </p>
                   <p className="text-[11px] text-burgundy/65 truncate">
                     {product.fabric}
+                  </p>
+                  <p className="text-[10px] text-burgundy/60 truncate">
+                    Sizes: {itemSizes.join(", ")}
                   </p>
                 </div>
               </div>
@@ -399,6 +488,120 @@ export function AdminProductsView() {
                 placeholder="100% Mulberry Silk"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
               />
+            </div>
+
+            {/* Custom Sizes & Stock for This Item */}
+            <div className="p-4 rounded-2xl bg-blush-100/60 border border-burgundy/15 space-y-3">
+              <div>
+                <span className="text-[10px] uppercase tracking-[0.22em] text-blush-400 font-semibold">
+                  Item Variants
+                </span>
+                <h3 className="font-serif text-xl text-burgundy">
+                  Sizes &amp; Stock for This Item
+                </h3>
+                <p className="text-[11px] text-burgundy/65">
+                  Add custom sizes (e.g. XS, S, M, L, XL, Free Size, UK 10) and
+                  set each size&apos;s stock count.
+                </p>
+              </div>
+
+              {/* Active Sizes Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {sizes.map((sz) => (
+                  <div
+                    key={sz}
+                    className="p-2.5 rounded-xl bg-blush-50 border border-burgundy/15 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-xs font-semibold text-burgundy truncate">
+                        {sz}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSize(sz)}
+                        aria-label={`Remove size ${sz}`}
+                        className="p-0.5 rounded-full text-burgundy/55 hover:text-burgundy hover:bg-blush-100 transition"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <input
+                      type="number"
+                      min="0"
+                      value={stockBySize[sz] ?? 0}
+                      onChange={(e) =>
+                        setStockBySize((prev) => ({
+                          ...prev,
+                          [sz]: Math.max(0, Number(e.target.value) || 0),
+                        }))
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-blush-100/50 border border-burgundy/20 text-sm font-medium text-burgundy focus:outline-none focus:border-burgundy"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              {/* Add Custom Size Row */}
+              <div className="pt-2 border-t border-burgundy/10 space-y-2">
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={newSizeLabel}
+                    onChange={(e) => setNewSizeLabel(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddSize(newSizeLabel, Number(newSizeQty) || 0);
+                      }
+                    }}
+                    placeholder="Add size (e.g. XL, Free Size, UK 10)"
+                    className="flex-1 min-w-[140px] px-3 py-2 rounded-xl bg-blush-50 border border-burgundy/20 text-xs text-burgundy focus:outline-none focus:border-burgundy"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    value={newSizeQty}
+                    onChange={(e) => setNewSizeQty(e.target.value)}
+                    placeholder="Qty"
+                    aria-label="Initial stock for new size"
+                    className="w-20 px-3 py-2 rounded-xl bg-blush-50 border border-burgundy/20 text-xs text-burgundy focus:outline-none focus:border-burgundy"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleAddSize(newSizeLabel, Number(newSizeQty) || 0)
+                    }
+                    className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-burgundy text-blush-100 text-xs uppercase tracking-wider font-medium hover:bg-burgundy-dark transition shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Size</span>
+                  </button>
+                </div>
+
+                {/* Quick Preset Size Pills */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] uppercase tracking-wider text-burgundy/60 mr-1">
+                    Quick add:
+                  </span>
+                  {PRESET_SIZES.filter(
+                    (preset) =>
+                      !sizes.some(
+                        (s) => s.toLowerCase() === preset.toLowerCase()
+                      )
+                  ).map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() =>
+                        handleAddSize(preset, Number(newSizeQty) || 5)
+                      }
+                      className="px-2.5 py-1 rounded-full bg-blush-50 border border-burgundy/20 text-[10px] font-medium text-burgundy hover:bg-burgundy hover:text-blush-100 transition"
+                    >
+                      + {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
 
             {/* 1 Main Image + 4 Gallery Images */}

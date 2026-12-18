@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import {
+  Boxes,
   FolderKanban,
   LayoutDashboard,
   Menu,
@@ -46,6 +47,12 @@ export function AdminLayoutClient({ children }: AdminLayoutClientProps) {
       href: "/admin/products",
       icon: ShoppingBag,
       active: pathname === "/admin/products",
+    },
+    {
+      label: "Stock",
+      href: "/admin/stock",
+      icon: Boxes,
+      active: pathname === "/admin/stock",
     },
     {
       label: "Orders",
