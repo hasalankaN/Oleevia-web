@@ -228,7 +228,7 @@ export const useStorefrontStore = create<StorefrontState>()(
 
       activeCategory: "All",
       searchQuery: "",
-      currency: "USD",
+      currency: "LKR",
       wishlistIds: [],
       cart: [],
       isCartOpen: false,

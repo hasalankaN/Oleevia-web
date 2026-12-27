@@ -20,7 +20,6 @@ import {
 import { AdminErrorInline } from "@/components/admin/AdminErrorInline";
 import { useStorefrontStore } from "@/store/storefrontStore";
 import { getApiErrorMessage } from "@/utils/axios";
-import { formatPrice } from "@/lib/money";
 import type {
   Order,
   OrderDecision,
@@ -285,10 +284,7 @@ export function AdminOrdersView() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <p className="font-medium">
-                        {formatPrice(order.totalUSD, "USD")}
-                      </p>
-                      <p className="text-[11px] text-burgundy/60">
-                        LKR {Math.round(order.totalLKR).toLocaleString()}
+                        LKR {Math.round(order.totalLKR).toLocaleString("en-LK")}
                       </p>
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -391,7 +387,10 @@ export function AdminOrdersView() {
                         </div>
                       </div>
                       <span className="font-medium">
-                        {formatPrice(item.unitPriceUSD * item.qty, "USD")}
+                        LKR{" "}
+                        {Math.round(
+                          item.unitPriceLKR * item.qty
+                        ).toLocaleString("en-LK")}
                       </span>
                     </div>
                   ))}
@@ -399,8 +398,7 @@ export function AdminOrdersView() {
                 <div className="mt-2 flex justify-between border-t border-burgundy/10 pt-2 font-semibold">
                   <span>Total</span>
                   <span>
-                    {formatPrice(selectedOrder.totalUSD, "USD")} (LKR{" "}
-                    {Math.round(selectedOrder.totalLKR).toLocaleString()})
+                    LKR {Math.round(selectedOrder.totalLKR).toLocaleString("en-LK")}
                   </span>
                 </div>
               </div>
