@@ -85,6 +85,7 @@ interface StorefrontState {
   activeCategory: CategoryFilter;
   searchQuery: string;
   currency: CurrencyCode;
+  currencyChosenByUser: boolean;
   wishlistIds: number[];
   cart: CartItem[];
   isCartOpen: boolean;
@@ -229,6 +230,7 @@ export const useStorefrontStore = create<StorefrontState>()(
       activeCategory: "All",
       searchQuery: "",
       currency: "LKR",
+      currencyChosenByUser: false,
       wishlistIds: [],
       cart: [],
       isCartOpen: false,
@@ -251,7 +253,7 @@ export const useStorefrontStore = create<StorefrontState>()(
           get().currency === "USD" ? "LKR" : "USD";
         const label = nextCurrency === "USD" ? "USD ($)" : "LKR (Rs)";
 
-        set({ currency: nextCurrency });
+        set({ currency: nextCurrency, currencyChosenByUser: true });
         get().showToast(`Prices updated to ${label}`);
       },
 
@@ -897,6 +899,7 @@ export const useStorefrontStore = create<StorefrontState>()(
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         currency: state.currency,
+        currencyChosenByUser: state.currencyChosenByUser,
         wishlistIds: state.wishlistIds,
         cart: state.cart,
       }),

@@ -22,7 +22,9 @@ export function StorefrontBootstrapBridge() {
       products: data.products.map(toUiProduct),
       stories: data.stories.map(toUiStory),
       appSettings: toUiAppSettings(data.appSettings),
-      currency: data.appSettings.defaultCurrency ?? state.currency,
+      currency: state.currencyChosenByUser
+        ? state.currency
+        : data.appSettings.defaultCurrency ?? "LKR",
     }));
   }, [data]);
 

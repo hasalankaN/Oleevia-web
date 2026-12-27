@@ -60,7 +60,7 @@ export function AdminDashboardView() {
 
   const cards = [
     {
-      label: "Revenue (Accepted, LKR)",
+      label: "Revenue (Accepted, ~LKR)",
       value: formatPrice(kpis.totalRevenueUSD, "LKR", exchangeRateLKR),
       icon: DollarSign,
       href: "/admin/orders?decision=Accepted",
@@ -204,7 +204,7 @@ export function AdminDashboardView() {
                       {order.status}
                     </td>
                     <td className="py-3 text-right font-medium text-burgundy">
-                      {formatPrice(order.totalUSD, "LKR", exchangeRateLKR)}
+                      LKR {Math.round(order.totalLKR).toLocaleString("en-LK")}
                     </td>
                   </tr>
                 ))}

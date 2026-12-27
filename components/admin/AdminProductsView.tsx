@@ -11,6 +11,7 @@ import {
   useDeleteProduct,
   useUpdateProduct,
 } from "@/hooks/useAdminCatalog";
+import { useAdminSettings } from "@/hooks/useAdminManagement";
 import { AdminErrorInline } from "@/components/admin/AdminErrorInline";
 import { ImageUploader } from "@/components/admin/ImageUploader";
 import { useStorefrontStore } from "@/store/storefrontStore";
@@ -29,6 +30,8 @@ export function AdminProductsView() {
   const [categoryFilter, setCategoryFilter] = useState("");
 
   const categoriesQuery = useAdminCategories();
+  const settingsQuery = useAdminSettings();
+  const exchangeRateLKR = settingsQuery.data?.exchangeRateLKR ?? 300;
   const productsQuery = useAdminProducts({
     search: search.trim() || undefined,
     category: categoryFilter || undefined,
@@ -66,7 +69,7 @@ export function AdminProductsView() {
     setMobileName("");
     setCategory(categories[0]?.name ?? "");
     setPrice("45");
-    setPriceLKR("");
+    setPriceLKR(String(Math.round(45 * exchangeRateLKR)));
     setFabric("");
     setDescription("");
     setImage1("");
@@ -84,7 +87,11 @@ export function AdminProductsView() {
     setMobileName(p.mobileName ?? "");
     setCategory(p.category);
     setPrice(String(p.price));
-    setPriceLKR(p.priceLKR != null ? String(p.priceLKR) : "");
+    setPriceLKR(
+      p.priceLKR != null
+        ? String(p.priceLKR)
+        : String(Math.round(p.price * exchangeRateLKR))
+    );
     setFabric(p.fabric);
     setDescription(p.description);
     setImage1(p.image1);
