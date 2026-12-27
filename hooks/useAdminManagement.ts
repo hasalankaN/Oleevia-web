@@ -82,8 +82,10 @@ export function useAdminSettings(enabled = true) {
   return useQuery<AppSettings, ApiError>({
     queryKey: adminMgmtKeys.settings(),
     queryFn: async () => {
-      const { data } = await adminApi.get<AppSettings>("/admin/settings");
-      return data;
+      const { data } = await adminApi.get<
+        AppSettings | { appSettings: AppSettings }
+      >("/admin/settings");
+      return "appSettings" in data ? data.appSettings : data;
     },
     enabled,
   });

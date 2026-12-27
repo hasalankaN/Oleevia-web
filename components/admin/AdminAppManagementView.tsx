@@ -49,7 +49,7 @@ export function AdminAppManagementView() {
   const [enabledPaymentMethods, setEnabledPaymentMethods] = useState<
     PaymentMethod[]
   >(["Cash on Delivery"]);
-  const [defaultCurrency, setDefaultCurrency] = useState<CurrencyCode>("USD");
+  const [defaultCurrency, setDefaultCurrency] = useState<CurrencyCode>("LKR");
   const [exchangeRateLKR, setExchangeRateLKR] = useState(300);
   const [shippingThresholdUSD, setShippingThresholdUSD] = useState(100);
   const [heroSlides, setHeroSlides] = useState<HeroSlide[]>([]);
@@ -75,7 +75,7 @@ export function AdminAppManagementView() {
         ? s.enabledPaymentMethods
         : ["Cash on Delivery"]
     );
-    setDefaultCurrency(s.defaultCurrency ?? "USD");
+    setDefaultCurrency(s.defaultCurrency ?? "LKR");
     setExchangeRateLKR(s.exchangeRateLKR ?? 300);
     setShippingThresholdUSD(s.shippingThresholdUSD ?? 100);
     setHeroSlides(
@@ -111,10 +111,7 @@ export function AdminAppManagementView() {
     setHeroSlides((prev) => [...prev, newSlide]);
   };
 
-  const handleUpdateSlide = (
-    id: string,
-    patch: Partial<HeroSlide>
-  ) => {
+  const handleUpdateSlide = (id: string, patch: Partial<HeroSlide>) => {
     setHeroSlides((prev) =>
       prev.map((slide) => (slide.id === id ? { ...slide, ...patch } : slide))
     );
@@ -238,8 +235,8 @@ export function AdminAppManagementView() {
       <div>
         <h1 className="font-serif text-3xl text-burgundy">App Management</h1>
         <p className="mt-1 text-sm text-burgundy/70">
-          Configure theme settings, currency, payment methods, and bank
-          accounts.
+          Configure theme settings, currency, payment methods, hero slides, and
+          bank accounts.
         </p>
       </div>
 
@@ -254,30 +251,52 @@ export function AdminAppManagementView() {
         <AdminErrorInline error={settingsQuery.error || settingsError} />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="flex items-center gap-2.5 text-xs font-medium">
-            <input
-              type="checkbox"
-              disabled={!canWrite}
-              checked={christmasThemeEnabled}
-              onChange={(e) => setChristmasThemeEnabled(e.target.checked)}
-              className="h-4 w-4 accent-burgundy"
-            />
-            <span>Enable Christmas Theme / Snow</span>
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-burgundy/15 bg-blush-50/40 px-4 py-3 text-xs font-medium">
+            <span className="flex items-center gap-2.5">
+              <input
+                type="checkbox"
+                disabled={!canWrite}
+                checked={christmasThemeEnabled}
+                onChange={(e) => setChristmasThemeEnabled(e.target.checked)}
+                className="h-4 w-4 rounded border-burgundy/30 accent-[#59121C]"
+              />
+              <span>Enable Christmas Theme / Snow</span>
+            </span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                christmasThemeEnabled
+                  ? "bg-emerald-100 text-emerald-800"
+                  : "bg-neutral-200 text-neutral-600"
+              }`}
+            >
+              {christmasThemeEnabled ? "ON" : "OFF"}
+            </span>
           </label>
 
-          <label className="flex items-center gap-2.5 text-xs font-medium">
-            <input
-              type="checkbox"
-              disabled={!canWrite}
-              checked={showHolidayBanner}
-              onChange={(e) => setShowHolidayBanner(e.target.checked)}
-              className="h-4 w-4 accent-burgundy"
-            />
-            <span>Show Holiday Banner</span>
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-burgundy/15 bg-blush-50/40 px-4 py-3 text-xs font-medium">
+            <span className="flex items-center gap-2.5">
+              <input
+                type="checkbox"
+                disabled={!canWrite}
+                checked={showHolidayBanner}
+                onChange={(e) => setShowHolidayBanner(e.target.checked)}
+                className="h-4 w-4 rounded border-burgundy/30 accent-[#59121C]"
+              />
+              <span>Show Holiday Banner</span>
+            </span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                showHolidayBanner
+                  ? "bg-emerald-100 text-emerald-800"
+                  : "bg-neutral-200 text-neutral-600"
+              }`}
+            >
+              {showHolidayBanner ? "ON" : "OFF"}
+            </span>
           </label>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 text-xs">
+        <div className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-3">
           <label className="space-y-1">
             <span className="font-medium text-burgundy/80">Snow Intensity</span>
             <select
@@ -306,8 +325,8 @@ export function AdminAppManagementView() {
               }
               className="w-full rounded-lg border border-burgundy/20 px-3 py-2"
             >
-              <option value="USD">USD</option>
               <option value="LKR">LKR</option>
+              <option value="USD">USD</option>
             </select>
           </label>
 
@@ -327,7 +346,7 @@ export function AdminAppManagementView() {
           </label>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-xs">
+        <div className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
           <label className="space-y-1">
             <span className="font-medium text-burgundy/80">
               Holiday Banner Text
@@ -379,7 +398,7 @@ export function AdminAppManagementView() {
                     disabled={!canWrite || isLastChecked}
                     checked={checked}
                     onChange={() => togglePaymentMethod(method)}
-                    className="h-4 w-4 accent-burgundy disabled:opacity-50"
+                    className="h-4 w-4 accent-[#59121C] disabled:opacity-50"
                   />
                   <span>{method}</span>
                 </label>
@@ -440,7 +459,7 @@ export function AdminAppManagementView() {
                               active: e.target.checked,
                             })
                           }
-                          className="h-3.5 w-3.5 accent-burgundy"
+                          className="h-3.5 w-3.5 accent-[#59121C]"
                         />
                         <span>Active</span>
                       </label>
@@ -629,7 +648,7 @@ export function AdminAppManagementView() {
               placeholder="Notes (optional)"
               className="rounded-lg border border-burgundy/20 px-3 py-2 sm:col-span-2"
             />
-            <div className="sm:col-span-2 flex justify-end">
+            <div className="flex justify-end sm:col-span-2">
               <button
                 type="submit"
                 disabled={createBankMutation.isPending}
