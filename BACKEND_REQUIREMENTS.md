@@ -1,311 +1,404 @@
-# Oleeviya Clothing — Backend Requirements & Architecture Guide
+# Oleeviya Clothing — Backend Full Features & API Endpoints Specification
 
-This document describes everything required to build and connect a production backend for **Oleeviya Clothing** (`Oleevia-web`), based on the current Next.js frontend, Zustand store (`store/storefrontStore.ts`), TypeScript models (`types/product.ts`), and Admin/Customer UI views.
+This document is the complete backend engineering specification for **Oleeviya Clothing** (`Oleevia-web`), derived directly from the Next.js frontend (`app/(main)/customer/*`, `app/(main)/admin/*`), Zustand store (`store/storefrontStore.ts`), stock helpers (`lib/stock.ts`), and TypeScript models (`types/product.ts`, `types/dto/auth.dto.ts`, `types/user.ts`).
 
 ---
 
-## 1. Current Frontend State (What Already Exists)
+## 1. Full Feature Matrix
 
-Currently, the application runs in **client-side demo mode** using **Zustand + `localStorage`** (`oleevia-storefront-v1` in `store/storefrontStore.ts`) and static seed data (`data/products.ts`).
+### 1.1 Customer Storefront Features (`/customer/*`)
+1. **Storefront Bootstrap & Theme Settings**
+   - Load active categories, products, story highlights, enabled payment methods, active bank accounts, and seasonal app settings (`christmasThemeEnabled`, `snowIntensity`, `showHolidayBanner`, `holidayBannerText`).
+   - Currency switching (`USD` / `LKR`, default exchange rate `1 USD = 300 LKR`).
+2. **Editorial & Discovery Pages**
+   - **Home (`/customer`):** Story highlights ring, hero section, featured curated collections, new arrivals, lookbook, our story.
+   - **New Arrivals (`/customer/new-arrivals`):** Full catalog with category filter (`All` or category name) and text search (`name`, `mobileName`, `fabric`, `description`, `category`).
+   - **Collections (`/customer/collections`):** Browse by category (`slug`, `tag`, `subtitle`, `image`, `featured`).
+   - **Lookbook (`/customer/lookbook`) & Our Story (`/customer/our-story`):** Editorial pages.
+   - **Story Highlights Overlay:** Interactive full-screen story viewer linking to a `targetCategory`.
+3. **Product Detail & Quick View (`/customer/products/[id]`)**
+   - Displays `1` main image (`image1`), hover/secondary image (`image2`), up to `4` gallery images (`galleryImages`), and optional `descriptionImages`.
+   - Per-product custom sizes (`sizes`, e.g. `XS`, `S`, `M`, `L`, `XL`, `XXL`, `Free Size`) and live per-size stock (`stockBySize`).
+   - **Add to Bag** (with size selection & stock check).
+   - **Direct "Place Order Now"** (bypasses bag and places an order for a single item/qty directly).
+   - **Wishlist** toggle (guest local + optional server-side sync for logged-in customers).
+   - **"You May Also Like"** related product recommendations.
+4. **Shopping Bag & Checkout (`/customer/bag` + `CartDrawer`)**
+   - Add/update/remove cart items with per-size stock validation.
+   - **Guest Checkout** (no login required) & **Logged-in Customer Checkout**.
+   - **Payment Methods** (configurable from Admin):
+     - `Cash on Delivery` (`paymentStatus = "Pay on Delivery"`)
+     - `Online Bank Transfer` (displays active `BankAccountDetail` records, requires uploading a bank slip image, sets `paymentStatus = "Pending Verification"` and `orderDecision = "Pending"`)
+     - `Card` (online card payment integration, sets `paymentStatus = "Paid"`)
+5. **Order Tracking & History (`/customer/orders`)**
+   - **Public Guest Tracking:** Look up any order by `Order ID` (e.g., `OLV-2026-1042`) to view 5-stage progress stepper (`Order Placed` → `Atelier Tailoring` → `Packaging & QC` → `Dispatched` → `Delivered`), timeline notes, and delivery status.
+   - **Member Order History:** Authenticated customers see all orders matching their account/email.
+6. **Customer Account (`/customer/account`)**
+   - Optional customer registration, sign-in, sign-out, profile view/update (`name`, `phone`, `address`).
+7. **Newsletter ("Join the Inner Circle")**
+   - Footer email subscription form.
 
-### Existing Frontend Routes
-- **Customer Storefront (`/customer/*`)**
-  - `/customer` — Home (Story highlights, hero, curated collections, new arrivals, lookbook, our story)
-  - `/customer/new-arrivals` — Full catalog with search & category filter
-  - `/customer/collections` — Category collections view
-  - `/customer/products/[id]` — Dedicated product detail page (1 Main + 4 Gallery images, fabric info, optional description images, direct "Place Order Now", "Add to Bag", Wishlist, and "You May Also Like")
-  - `/customer/wishlist` — Saved wishlist page (+ `WishlistDrawer` overlay)
-  - `/customer/bag` — Shopping bag & checkout form (+ `CartDrawer` overlay)
-  - `/customer/orders` — Guest Order ID tracking & logged-in customer order history with 5-stage progress stepper
-  - `/customer/account` — Optional customer sign-in / registration / profile
-  - `/customer/lookbook`, `/customer/our-story` — Editorial pages
-- **Admin Portal (`/admin/*`)**
-  - `/admin/dashboard` — KPI summary (Revenue, Active Orders, Categories, Products) & recent orders
-  - `/admin/categories` — Create, edit, delete categories & toggle `featured`
-  - `/admin/products` — Create, edit, delete products with **1 Main + 4 Gallery images**, **optional Description images**, and per-size stock counts
-  - `/admin/stock` — Dedicated Inventory & Stock Management view (filter `In Stock` / `Low Stock` / `Out of Stock`, adjust per-size quantities, bulk `Add Stock` / `Set Exact`)
-  - `/admin/orders` — Filter/search orders, inspect payment methods & bank transfer slips, accept/reject orders, and update 5-stage tracking status & timeline notes
-  - `/admin/stories` — Create, edit, delete Story Highlights
-  - `/admin/app-management` — Toggle Christmas snowfall theme, snow intensity, holiday banner text, and default currency
-- **Existing Network / Auth Scaffolding**
-  - `utils/axios.ts` — Axios instance configured with `process.env.NEXT_PUBLIC_API_BASE_URL ?? process.env.BASE_URL`
-  - `store/authStore.ts`, `types/dto/auth.dto.ts`, `types/dto/user.dto.ts`, `types/user.ts`, `schemas/user.schema.ts` — Admin user/auth DTO scaffolding
+### 1.2 Admin Portal Features (`/admin/*`)
+1. **Admin Authentication & RBAC (`/sign-in`, `store/authStore.ts`)**
+   - Role-based access (`Admin`, `Editor`, `Viewer`) with `privileges` and `status` (`active | inactive | pending`).
+   - Protects all `/admin/*` UI routes and `/api/admin/*` API endpoints.
+2. **Admin Dashboard (`/admin/dashboard`)**
+   - Live KPIs: Total Revenue (`USD`), Active Orders count (not `Delivered`), Categories count, Products count, Total Stock Units, Low/Out-of-Stock alert count (`totalStock <= 5`), and Recent Orders list.
+3. **Category Management (`/admin/categories`)**
+   - Create, edit, delete categories; auto-generate unique URL `slug`; toggle `featured`; upload category cover image.
+   - Cascade category rename to associated products.
+4. **Product Management (`/admin/products`)**
+   - Create, edit, delete/archive products.
+   - Image handling: `1` required main image (`image1`), up to `4` gallery images (`galleryImages`), optional `descriptionImages`, automatic `image2 = galleryImages[0] ?? image1`.
+   - Price in `USD` and `LKR` (`priceLKR`), fabric details, description, custom `sizes`, and initial `stockBySize`.
+5. **Inventory & Stock Management (`/admin/stock`)**
+   - Filter products by stock status: `in_stock` (`> 5`), `low_stock` (`1–5`, `LOW_STOCK_THRESHOLD = 5`), `out_of_stock` (`0`).
+   - Per-size stock editing: **Set Exact** quantities & sizes, or **Add Stock** increments.
+6. **Order Management & Payment Verification (`/admin/orders`)**
+   - Filter/search orders by status, `orderDecision` (`Pending`, `Accepted`, `Rejected`), payment method, or Order ID/customer.
+   - **Bank Transfer Slip Review:** View uploaded `bankSlipImage`, mark slip inspected (`slipInspected: true`), and **Accept** or **Reject** the order:
+     - Accepting sets `orderDecision = "Accepted"`, `paymentStatus = "Verified"`, advances `status` to `"Atelier Tailoring"`, and appends a timeline entry.
+     - Rejecting sets `orderDecision = "Rejected"`, `paymentStatus = "Rejected"`, restores deducted stock atomically, and appends a timeline entry.
+   - **5-Stage Fulfillment Pipeline:** Advance `status`, set `trackingCode`, update `estimatedDelivery`, and append `OrderTimelineEntry` notes. (Bank transfer orders cannot advance past `"Order Placed"` until `orderDecision === "Accepted"`.)
+7. **Story Highlights Management (`/admin/stories`)**
+   - Create, edit, delete story highlights (`label`, `title`, `caption`, `image`, `thumb`, `targetCategory`).
+8. **App Management & Bank Accounts (`/admin/app-management`)**
+   - Toggle Christmas snowfall theme (`christmasThemeEnabled`), `snowIntensity` (`gentle | festive | blizzard`), `showHolidayBanner`, `holidayBannerText`, default currency, and `enabledPaymentMethods` (at least 1 method must remain enabled).
+   - Full CRUD for `BankAccountDetail` records (`bankName`, `branch`, `accountName`, `accountNumber`, `notes`, `active`).
 
 ---
 
 ## 2. Recommended Tech Stack
 
-- **Backend API:** Next.js Route Handlers (`app/api/*`) or standalone Node.js (Express / NestJS / Fastify) matching `NEXT_PUBLIC_API_BASE_URL`
-- **Database:** PostgreSQL with **Prisma ORM** (or Drizzle ORM)
-- **File / Image Storage:** Cloudinary, AWS S3, or Cloudflare R2 (for product, category, and story images)
-- **Authentication:** JWT with HTTP-only cookies (or NextAuth / Auth.js) separating **Admin** and **Customer** roles
-- **Email / Notifications (Optional):** Resend / Nodemailer / SMS gateway for order confirmation & tracking updates
+- **API Framework:** Next.js Route Handlers (`app/api/*`) or standalone Node.js (NestJS / Express / Fastify) matching `NEXT_PUBLIC_API_BASE_URL` in `utils/axios.ts`
+- **Database:** PostgreSQL + **Prisma ORM** (or Drizzle ORM)
+- **Media Storage:** Cloudinary, AWS S3, or Cloudflare R2 (replaces current client-side base64 `localStorage` uploads)
+- **Authentication:** JWT with HTTP-only cookies (`ADMIN_COOKIE_NAME`, `CUSTOMER_COOKIE_NAME`) + `bcryptjs`/`argon2` password hashing
+- **Validation:** Zod (matching existing `schemas/` and `types/dto/`)
 
 ---
 
-## 3. Database Schema (Required Models & Fields)
+## 3. Database Schema (Models, Fields & Enums)
 
-### 3.1 `Category`
-Matches `CategoryItem` in `types/product.ts`:
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `id` | `string (UUID / CUID)` | Yes | Primary key |
-| `name` | `string` | Yes | Unique display name (e.g. `"Evening"`, `"Dresses"`, `"Silk Sets"`) |
-| `slug` | `string` | Yes | Unique URL slug (auto-generated from `name`) |
-| `tag` | `string` | Yes | Editorial label (e.g. `"01 / Soirée"`) |
-| `subtitle` | `string` | No | Short description shown in admin/collections |
-| `image` | `string (URL)` | Yes | Category cover image URL |
-| `featured` | `boolean` | Yes | Default `true`; controls Home Curated Collections visibility |
-| `createdAt` / `updatedAt` | `DateTime` | Yes | Timestamps |
+### 3.1 Enums
+- `OrderStatus`: `"Order Placed" | "Atelier Tailoring" | "Packaging & QC" | "Dispatched" | "Delivered"`
+- `PaymentMethod`: `"Cash on Delivery" | "Online Bank Transfer" | "Card"`
+- `PaymentStatus`: `"Pending Verification" | "Verified" | "Pay on Delivery" | "Paid" | "Rejected"`
+- `OrderDecision`: `"Pending" | "Accepted" | "Rejected"`
+- `SnowIntensity`: `"gentle" | "festive" | "blizzard"`
+- `CurrencyCode`: `"USD" | "LKR"`
+- `AdminRole`: `"Admin" | "Editor" | "Viewer"`
+- `AdminStatus`: `"active" | "inactive" | "pending"`
 
-### 3.2 `Product`
-Matches `Product` in `types/product.ts` and `AdminProductsView.tsx`:
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `id` | `int / string` | Yes | Primary key (currently numeric `id` in routes `/customer/products/[id]`) |
-| `name` | `string` | Yes | Full product title |
-| `mobileName` | `string` | No | Optional shorter name for mobile cards |
-| `categoryId` / `category` | `string` | Yes | Foreign key to `Category` (or category name/relation) |
-| `price` | `number (Decimal)` | Yes | Price in USD |
-| `priceLKR` | `number (Int)` | Yes | Price in LKR (currently `Math.round(price * 300)`) |
-| `fabric` | `string` | Yes | Fabric composition (e.g. `"100% Mulberry Silk Charmeuse"`) |
-| `description` | `string (Text)` | Yes | Full product description |
-| `image1` | `string (URL)` | Yes | **1 Main Image** |
-| `image2` | `string (URL)` | Yes | Secondary hover image (auto-synced to `galleryImages[0] \|\| image1`) |
-| `galleryImages` | `string[] (JSON)` | No | **Up to 4 additional gallery image URLs** |
-| `descriptionImages` | `string[] (JSON)` | No | **Optional editorial/detail images** rendered under Description |
-| `sizes` | `string[]` | Yes | Per-item custom sizes (e.g. `["XS", "S", "M", "L"]`, `["S", "M", "L", "XL"]`, or `["Free Size"]`) |
-| `stockBySize` | `JSON (Record<string, number>)` | Yes | Per-size inventory counts keyed by each item's `sizes` (`number >= 0`); total `0` marks product as Out of Stock |
-| `isActive` | `boolean` | Recommended | Soft-delete / archive support |
-| `createdAt` / `updatedAt` | `DateTime` | Yes | Timestamps |
+### 3.2 Tables / Models
 
-### 3.3 `StoryHighlight`
-Matches `StoryHighlight` in `types/product.ts`:
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `id` | `string` | Yes | Primary key |
-| `label` | `string` | Yes | Short label below story ring (e.g. `"New In"`) |
-| `title` | `string` | Yes | Full story overlay headline |
-| `caption` | `string` | Yes | Story overlay caption |
-| `image` | `string (URL)` | Yes | Full-screen story background image |
-| `thumb` | `string (URL)` | Yes | Circular ring thumbnail image |
-| `targetCategory` | `string` | Yes | `"All"` or a category name |
-| `createdAt` | `DateTime` | Yes | Timestamp |
-
-### 3.4 `Customer`
-Matches `CustomerAccount` in `types/product.ts`:
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `id` | `string` | Yes | Primary key |
-| `name` | `string` | Yes | Customer full name |
-| `email` | `string` | Yes | Unique email (normalized lowercase) |
-| `phone` | `string` | No | Contact phone number |
-| `address` | `string` | No | Default delivery address |
-| `passwordHash` | `string` | Recommended | Required for real production customer login |
-| `wishlistProductIds` | `number[]` | Optional | Persist customer wishlist server-side |
-| `createdAt` / `updatedAt` | `DateTime` | Yes | Timestamps |
-
-### 3.5 `AdminUser`
-For securing `/admin/*` (references existing `types/user.ts` and `store/authStore.ts`):
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `id` | `string` | Yes | Primary key |
-| `name` | `string` | Yes | Admin display name |
-| `email` | `string` | Yes | Unique login email |
-| `passwordHash` | `string` | Yes | Hashed password (bcrypt / argon2) |
-| `role` | `enum` | Yes | `"Admin" \| "Editor" \| "Viewer"` |
-| `privileges` | `string[]` | Yes | Permission list (e.g. `["all"]`) |
-| `status` | `enum` | Yes | `"active" \| "inactive" \| "pending"` |
-
-### 3.6 `Order`, `OrderItem`, and `OrderTimelineEntry`
-Matches `Order` in `types/product.ts`:
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `id` | `string` | Yes | Human-readable Order ID, e.g. `"OLV-2026-1042"` |
-| `customerId` | `string` | No | Nullable — **must support Guest Checkout** |
-| `customerName` | `string` | Yes | Recipient full name |
-| `customerEmail` | `string` | Yes | Used for guest tracking & member order matching |
-| `phone` | `string` | Yes | Delivery contact phone |
-| `shippingAddress` | `string` | Yes | Full shipping address |
-| `totalUSD` | `number (Decimal)` | Yes | Computed server-side from item prices & quantities |
-| `totalLKR` | `number (Int)` | Recommended | Snapshot of LKR total at order time |
-| `currency` | `enum` | Recommended | `"USD" \| "LKR"` |
-| `paymentMethod` | `enum` | Yes | `"Cash on Delivery" \| "Online Bank Transfer" \| "Card"` |
-| `paymentStatus` | `enum` | Yes | `"Pending Verification" \| "Verified" \| "Pay on Delivery" \| "Paid" \| "Rejected"` |
-| `orderDecision` | `enum` | Yes | `"Pending" \| "Accepted" \| "Rejected"` (admin review before fulfillment) |
-| `bankSlipImage` | `string (URL)` | Conditional | Required when `paymentMethod === "Online Bank Transfer"` |
-| `status` | `enum` | Yes | `"Order Placed" \| "Atelier Tailoring" \| "Packaging & QC" \| "Dispatched" \| "Delivered"` |
-| `trackingCode` | `string` | Yes | Default `"Pending Atelier Dispatch"` |
-| `estimatedDelivery` | `string` | Yes | e.g. `"In 3–5 business days"` or specific date |
-| `createdAt` | `DateTime` | Yes | Order placement timestamp |
-
-**`OrderItem` (child table / embedded array):**
-- `productId`, `productName`, `image1`, `unitPriceUSD`, `unitPriceLKR`, `size` (`"XS" | "S" | "M" | "L"`), `qty`
-
-**`OrderTimelineEntry` (child table / embedded array):**
-- `status` (`OrderStatus`), `note` (`string`), `timestamp` (`DateTime` / formatted string)
-
-### 3.7 `AppSettings` & `BankAccountDetail`
-Matches `AppSettings` and `BankAccountDetail` in `types/product.ts`:
-| Field | Type | Notes |
-|---|---|---|
-| `id` | `string` | Singleton key (e.g. `"default"`) |
-| `christmasThemeEnabled` | `boolean` | Toggle snowfall effect across storefront |
-| `snowIntensity` | `enum` | `"gentle" \| "festive" \| "blizzard"` |
-| `showHolidayBanner` | `boolean` | Toggle top festive banner |
-| `holidayBannerText` | `string` | Banner copy |
-| `enabledPaymentMethods` | `PaymentMethod[]` | Active checkout methods (`Cash on Delivery`, `Online Bank Transfer`, `Card`) |
-| `defaultCurrency` | `enum` | `"USD" \| "LKR"` |
-| `exchangeRateLKR` | `number` | Default `300` |
-| `shippingThresholdUSD` | `number` | Default `150` |
-
-**`BankAccountDetail` (table / array):**
-- `id`, `bankName`, `branch`, `accountName`, `accountNumber`, `notes` (optional), `active` (`boolean`)
-
-### 3.8 `NewsletterSubscriber`
-Matches `StoreFooter.tsx` ("Join the Inner Circle"):
-- `id`, `email` (unique), `createdAt`
+| Model | Key Fields |
+|---|---|
+| `Category` | `id` (UUID/CUID), `name` (unique), `slug` (unique), `tag`, `subtitle` (nullable), `image` (URL), `featured` (bool, default `true`), `createdAt`, `updatedAt` |
+| `Product` | `id` (Int autoincrement PK), `name`, `mobileName` (nullable), `categoryId` (FK → `Category`), `category` (string denormalized or joined), `price` (Decimal), `priceLKR` (Int), `fabric`, `description` (Text), `image1` (URL), `image2` (URL), `galleryImages` (JSON `string[]`, max 4), `descriptionImages` (JSON `string[]`), `sizes` (JSON `string[]`), `stockBySize` (JSON `Record<string, number>`), `isActive` (bool, default `true`), `createdAt`, `updatedAt` |
+| `StoryHighlight` | `id` (UUID), `label`, `title`, `caption`, `image` (URL), `thumb` (URL), `targetCategory` (`"All"` or category name), `createdAt`, `updatedAt` |
+| `Customer` | `id` (UUID), `name`, `email` (unique, lowercase), `phone` (nullable), `address` (nullable), `passwordHash`, `wishlistProductIds` (JSON `number[]`), `createdAt`, `updatedAt` |
+| `AdminUser` | `id` (UUID), `name`, `email` (unique, lowercase), `passwordHash`, `role` (`AdminRole`), `privileges` (JSON `string[]`), `status` (`AdminStatus`), `createdAt`, `updatedAt` |
+| `Order` | `id` (String PK, e.g. `"OLV-2026-1042"`), `customerId` (nullable FK → `Customer`), `customerName`, `customerEmail`, `phone`, `shippingAddress`, `totalUSD` (Decimal), `totalLKR` (Int), `currency` (`CurrencyCode`), `paymentMethod` (`PaymentMethod`), `paymentStatus` (`PaymentStatus`), `orderDecision` (`OrderDecision`), `bankSlipImage` (nullable URL), `status` (`OrderStatus`), `trackingCode` (default `"Pending Atelier Dispatch"`), `estimatedDelivery` (default `"In 3–5 business days"`), `createdAt`, `updatedAt` |
+| `OrderItem` | `id` (UUID), `orderId` (FK → `Order`), `productId` (FK → `Product`), `productName` (snapshot), `image1` (snapshot), `unitPriceUSD` (Decimal), `unitPriceLKR` (Int), `size` (string), `qty` (Int) |
+| `OrderTimelineEntry` | `id` (UUID), `orderId` (FK → `Order`), `status` (`OrderStatus`), `note` (string), `timestamp` (DateTime) |
+| `AppSettings` | `id` (singleton `"default"`), `christmasThemeEnabled` (bool), `snowIntensity` (`SnowIntensity`), `showHolidayBanner` (bool), `holidayBannerText` (string), `enabledPaymentMethods` (JSON `PaymentMethod[]`), `defaultCurrency` (`CurrencyCode`), `exchangeRateLKR` (Int, default `300`), `shippingThresholdUSD` (Decimal, default `150`), `updatedAt` |
+| `BankAccountDetail` | `id` (UUID), `bankName`, `branch`, `accountName`, `accountNumber`, `notes` (nullable), `active` (bool, default `true`), `createdAt`, `updatedAt` |
+| `NewsletterSubscriber` | `id` (UUID), `email` (unique, lowercase), `createdAt` |
 
 ---
 
-## 4. Media & Image Upload Requirements
+## 4. Complete REST API Endpoints
 
-Currently `AdminProductsView.tsx` converts uploaded files to base64 Data URLs via `FileReader` + `<canvas>` and stores them in `localStorage`. In production, `localStorage` will hit its ~5MB quota quickly.
-
-**Required Upload Service:**
-- **Endpoint:** `POST /api/admin/upload` (Admin protected, `multipart/form-data`)
-- **Validation:**
-  - Allowed MIME types: `image/jpeg`, `image/png`, `image/webp`
-  - Max file size: e.g. `5MB` per image
-- **Output:** Returns `{ url: "https://cdn.yourdomain.com/..." }`
-- **Used by:**
-  - Product Main Image (`1`)
-  - Product Gallery Images (`up to 4`)
-  - Product Description Optional Images (`0+`)
-  - Category Cover Images
-  - Story Full Image & Thumbnail
+> **Base URL:** `NEXT_PUBLIC_API_BASE_URL` (e.g. `http://localhost:3000/api`)  
+> **Standard Error Format:** `{ "error": "Human-readable message", "code": "ERROR_CODE", "details"?: any }`
 
 ---
 
-## 5. Required REST API Endpoints
+### 4.1 Public Storefront Endpoints
 
-### 5.1 Public Storefront Endpoints (Customer)
+#### `GET /api/storefront/bootstrap`
+Initial payload for hydrating the customer storefront.
+- **Auth:** Public
+- **Response `200 OK`:**
+```json
+{
+  "categories": [
+    {
+      "id": "cat-1",
+      "name": "Dresses",
+      "slug": "dresses",
+      "tag": "01 / Signature",
+      "subtitle": "Flowing silhouettes",
+      "image": "https://cdn.oleeviya.com/cat-dresses.jpg",
+      "featured": true
+    }
+  ],
+  "products": [ /* Product[] where isActive = true */ ],
+  "stories": [ /* StoryHighlight[] */ ],
+  "appSettings": {
+    "christmasThemeEnabled": true,
+    "snowIntensity": "festive",
+    "showHolidayBanner": true,
+    "holidayBannerText": "Merry Christmas & Season's Elegance...",
+    "enabledPaymentMethods": ["Cash on Delivery", "Online Bank Transfer", "Card"],
+    "bankAccounts": [ /* only active: true accounts */ ]
+  }
+}
+```
+
+#### `GET /api/products`
+List active products with filtering and search.
+- **Auth:** Public
+- **Query Params:**
+  - `category` (optional, `"All"` or category name/slug)
+  - `search` (optional, matches `name`, `mobileName`, `fabric`, `description`, `category`)
+  - `inStockOnly` (optional, `"true" | "false"`)
+  - `page` (optional, default `1`), `limit` (optional, default `50`)
+- **Response `200 OK`:** `{ "items": Product[], "total": 24, "page": 1, "limit": 50 }`
+
+#### `GET /api/products/:id`
+Get single product details + related products.
+- **Auth:** Public
+- **Response `200 OK`:** `{ "product": Product, "related": Product[] }`
+- **Errors:** `404 Not Found`
+
+#### `GET /api/categories`
+List all categories with product counts.
+- **Auth:** Public
+- **Query Params:** `featured` (optional `"true"`)
+- **Response `200 OK`:** `{ "items": (CategoryItem & { productCount: number })[] }`
+
+#### `GET /api/stories`
+List active story highlights.
+- **Auth:** Public
+- **Response `200 OK`:** `{ "items": StoryHighlight[] }`
+
+#### `GET /api/settings`
+Get public `AppSettings` and active `BankAccountDetail[]`.
+- **Auth:** Public
+- **Response `200 OK`:** `AppSettings`
+
+#### `POST /api/newsletter`
+Subscribe an email from the footer "Join the Inner Circle" form.
+- **Auth:** Public (rate-limited)
+- **Request Body:** `{ "email": "customer@example.com" }`
+- **Response `201 Created`:** `{ "message": "Subscribed successfully", "email": "customer@example.com" }`
+- **Errors:** `400 Bad Request` (invalid email), `409 Conflict` (already subscribed — or return `200` idempotently)
+
+---
+
+### 4.2 Checkout, Bank Slip Upload & Order Tracking
+
+#### `POST /api/orders/upload-slip`
+Upload bank transfer receipt image before/during order placement.
+- **Auth:** Public / Customer (rate-limited)
+- **Content-Type:** `multipart/form-data` (`file`: `image/jpeg | image/png | image/webp` or `application/pdf`, max `5MB`)
+- **Response `201 Created`:** `{ "url": "https://cdn.oleeviya.com/slips/slip-123.jpg" }`
+- **Errors:** `400 Bad Request`, `413 Payload Too Large`
+
+#### `POST /api/orders`
+Create an order from **Bag Checkout** or **Product Detail "Place Order Now"**.
+- **Auth:** Public (Guest) or Customer JWT (attaches `customerId` if logged in)
+- **Request Body:**
+```json
+{
+  "customerName": "Amaya Perera",
+  "customerEmail": "amaya@oleeviya.com",
+  "phone": "+94 77 123 4567",
+  "shippingAddress": "No. 24, Ward Place, Colombo 07",
+  "paymentMethod": "Online Bank Transfer",
+  "bankSlipImage": "https://cdn.oleeviya.com/slips/slip-123.jpg",
+  "currency": "USD",
+  "items": [
+    { "productId": 1, "size": "M", "qty": 2 }
+  ]
+}
+```
+- **Response `201 Created`:** `{ "order": Order }`
+- **Errors:**
+  - `400 Bad Request` (invalid items, disabled `paymentMethod`, missing `bankSlipImage` when `paymentMethod === "Online Bank Transfer"`)
+  - `404 Not Found` (product not found)
+  - `409 Conflict` (insufficient stock for requested `size` and `qty`)
+
+#### `GET /api/orders/track/:orderId`
+Public guest order tracking lookup by Order ID (e.g. `OLV-2026-1042`).
+- **Auth:** Public (rate-limited)
+- **Response `200 OK`:** `{ "order": Order }` *(consider masking full `phone` / `shippingAddress` on public lookup)*
+- **Errors:** `404 Not Found`
+
+#### `GET /api/customer/orders`
+Get all orders belonging to the authenticated customer.
+- **Auth:** Customer JWT / Session Cookie required
+- **Response `200 OK`:** `{ "items": Order[] }`
+
+---
+
+### 4.3 Customer Authentication & Wishlist
+
+#### `POST /api/auth/customer/register`
+- **Request Body:** `{ "name": "Amaya Perera", "email": "amaya@oleeviya.com", "phone": "+94771234567", "address": "Colombo 07", "password": "strongPassword123" }`
+- **Response `201 Created`:** `{ "user": CustomerAccount, "token": "..." }` (+ sets HTTP-only cookie)
+- **Errors:** `400 Bad Request`, `409 Conflict` (email exists)
+
+#### `POST /api/auth/customer/login`
+- **Request Body:** `{ "email": "amaya@oleeviya.com", "password": "strongPassword123" }`
+- **Response `200 OK`:** `{ "user": CustomerAccount, "token": "..." }`
+- **Errors:** `401 Unauthorized`
+
+#### `POST /api/auth/customer/logout`
+- **Auth:** Customer
+- **Response `200 OK`:** `{ "message": "Signed out" }`
+
+#### `GET /api/auth/customer/me`
+- **Auth:** Customer
+- **Response `200 OK`:** `{ "user": CustomerAccount }`
+
+#### `PATCH /api/auth/customer/me`
+- **Auth:** Customer
+- **Request Body:** `{ "name"?: string, "phone"?: string, "address"?: string }`
+- **Response `200 OK`:** `{ "user": CustomerAccount }`
+
+#### `GET /api/customer/wishlist` & `PUT /api/customer/wishlist`
+- **Auth:** Customer
+- **PUT Body:** `{ "productIds": [1, 4, 7] }`
+- **Response `200 OK`:** `{ "productIds": [1, 4, 7] }`
+
+---
+
+### 4.4 Admin Endpoints (Protected — Admin JWT + Role Check)
+
+#### Admin Authentication (`types/dto/auth.dto.ts`)
+| Method | Endpoint | Request Body | Response `200 OK` |
+|---|---|---|---|
+| `POST` | `/api/admin/auth/login` | `{ "email": string, "password": string, "rememberMe"?: boolean }` | `{ "message": string, "idToken": string, "refreshToken": string, "expiresIn": "3600", "user": AdminUser }` |
+| `POST` | `/api/admin/auth/refresh` | `{ "refreshToken": string }` | `{ "idToken": string, "refreshToken": string, "expiresIn": "3600" }` |
+| `POST` | `/api/admin/auth/logout` | — | `{ "message": "Logged out" }` |
+| `GET` | `/api/admin/auth/me` | — | `{ "user": AdminUser }` |
+
+#### `GET /api/admin/dashboard`
+- **Response `200 OK`:**
+```json
+{
+  "kpis": {
+    "totalRevenueUSD": 12450.0,
+    "totalOrders": 42,
+    "activeOrders": 9,
+    "pendingVerificationOrders": 3,
+    "categoriesCount": 6,
+    "productsCount": 28,
+    "totalStockUnits": 412,
+    "lowOrOutOfStockCount": 4
+  },
+  "recentOrders": [ /* latest 5–10 Order[] */ ]
+}
+```
+
+#### `POST /api/admin/upload`
+Upload product, category, or story images to cloud storage.
+- **Content-Type:** `multipart/form-data` (`file`: `image/jpeg | image/png | image/webp`, max `5MB`)
+- **Response `201 Created`:** `{ "url": "https://cdn.oleeviya.com/uploads/img-123.webp" }`
+
+#### Categories CRUD
+| Method | Endpoint | Request Body | Response |
+|---|---|---|---|
+| `GET` | `/api/admin/categories` | — | `200`: `{ "items": CategoryItem[] }` |
+| `POST` | `/api/admin/categories` | `{ "name", "tag", "subtitle"?, "image", "featured" }` | `201`: `{ "category": CategoryItem }` |
+| `PATCH` | `/api/admin/categories/:id` | Partial `{ "name", "tag", "subtitle", "image", "featured" }` | `200`: `{ "category": CategoryItem }` |
+| `DELETE` | `/api/admin/categories/:id` | — | `200`: `{ "deleted": true }` (`409` if products exist unless reassigned) |
+
+#### Products CRUD
+| Method | Endpoint | Request Body | Response |
+|---|---|---|---|
+| `GET` | `/api/admin/products` | Query: `?category=&search=&includeInactive=true` | `200`: `{ "items": Product[], "total": number }` |
+| `POST` | `/api/admin/products` | `{ "name", "mobileName"?, "category", "price", "priceLKR"?, "fabric", "description", "image1", "galleryImages"?, "descriptionImages"?, "sizes"?, "stockBySize"? }` | `201`: `{ "product": Product }` |
+| `PATCH` | `/api/admin/products/:id` | Partial product fields | `200`: `{ "product": Product }` |
+| `DELETE` | `/api/admin/products/:id` | — | `200`: `{ "deleted": true }` (soft-delete `isActive = false` recommended if referenced by orders) |
+
+#### Stock / Inventory
+| Method | Endpoint | Request Body / Query | Response |
+|---|---|---|---|
+| `GET` | `/api/admin/stock` | Query: `?status=in_stock\|low_stock\|out_of_stock&search=` | `200`: `{ "items": Product[], "summary": { "inStock": n, "lowStock": n, "outOfStock": n } }` |
+| `PATCH` | `/api/admin/stock/:productId` | **Set Exact:** `{ "mode": "set", "sizes": ["XS","S","M","L"], "stockBySize": { "XS": 5, "S": 10, "M": 4, "L": 0 } }` <br>**Add Stock:** `{ "mode": "add", "deltaBySize": { "S": 5, "M": 5 } }` | `200`: `{ "product": Product }` |
+
+#### Orders & Bank Slip Review
+| Method | Endpoint | Request Body / Query | Response |
+|---|---|---|---|
+| `GET` | `/api/admin/orders` | Query: `?status=&decision=Pending\|Accepted\|Rejected&paymentMethod=&search=` | `200`: `{ "items": Order[], "total": number }` |
+| `PATCH` | `/api/admin/orders/:id/review` | `{ "decision": "Accepted" \| "Rejected", "slipInspected": true, "note"?: string }` | `200`: `{ "order": Order }` |
+| `PATCH` | `/api/admin/orders/:id/status` | `{ "status": OrderStatus, "trackingCode"?: string, "estimatedDelivery"?: string, "note"?: string }` | `200`: `{ "order": Order }` |
+
+#### Stories CRUD
+| Method | Endpoint | Request Body | Response |
+|---|---|---|---|
+| `GET` | `/api/admin/stories` | — | `200`: `{ "items": StoryHighlight[] }` |
+| `POST` | `/api/admin/stories` | `{ "label", "title", "caption", "image", "thumb", "targetCategory" }` | `201`: `{ "story": StoryHighlight }` |
+| `PATCH` | `/api/admin/stories/:id` | Partial story fields | `200`: `{ "story": StoryHighlight }` |
+| `DELETE` | `/api/admin/stories/:id` | — | `200`: `{ "deleted": true }` |
+
+#### App Management & Bank Accounts
+| Method | Endpoint | Request Body | Response |
+|---|---|---|---|
+| `PATCH` | `/api/admin/settings` | Partial `{ "christmasThemeEnabled", "snowIntensity", "showHolidayBanner", "holidayBannerText", "enabledPaymentMethods", "defaultCurrency", "exchangeRateLKR", "shippingThresholdUSD" }` | `200`: `{ "appSettings": AppSettings }` |
+| `GET` | `/api/admin/bank-accounts` | — | `200`: `{ "items": BankAccountDetail[] }` |
+| `POST` | `/api/admin/bank-accounts` | `{ "bankName", "branch", "accountName", "accountNumber", "notes"?, "active": true }` | `201`: `{ "bankAccount": BankAccountDetail }` |
+| `PATCH` | `/api/admin/bank-accounts/:id` | Partial `BankAccountDetail` | `200`: `{ "bankAccount": BankAccountDetail }` |
+| `DELETE` | `/api/admin/bank-accounts/:id` | — | `200`: `{ "deleted": true }` |
+
+#### Customers & Newsletter (Recommended Admin Views)
 | Method | Endpoint | Purpose |
 |---|---|---|
-| `GET` | `/api/storefront/bootstrap` | Returns active `categories`, `products`, `stories`, and `appSettings` for initial load |
-| `GET` | `/api/products` | List products with optional `?category=`, `?search=`, `?limit=` |
-| `GET` | `/api/products/:id` | Get single product details (`image1`, `galleryImages`, `descriptionImages`, etc.) + related recommendations |
-| `GET` | `/api/categories` | List all categories (with product counts) |
-| `GET` | `/api/stories` | List active story highlights |
-| `GET` | `/api/settings` | Get public `AppSettings` (holiday theme, banner, currency defaults) |
-| `POST` | `/api/newsletter` | Save email from footer "Join the Inner Circle" form |
-
-### 5.2 Orders & Tracking Endpoints (Guest + Customer)
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `POST` | `/api/orders` | Create an order from **Bag Checkout** OR **Product Detail "Place Order Now"** with `paymentMethod` (`Cash on Delivery` / `Online Bank Transfer` / `Card`) & `bankSlipImage` (if bank transfer), computing total on backend and generating `OLV-2026-XXXX` |
-| `POST` | `/api/orders/upload-slip` | Public/Customer upload endpoint (`multipart/form-data`) for bank transfer slip image before or during order placement |
-| `GET` | `/api/orders/track/:orderId` | Public guest tracking lookup by Order ID (e.g. `OLV-2026-1042`) returning status, timeline, items, and delivery details |
-| `GET` | `/api/customer/orders` | Authenticated customer's own order history (matched by `customerId` or `customerEmail`) |
-
-### 5.3 Customer Authentication Endpoints (Optional Account)
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `POST` | `/api/auth/customer/register` | Create customer account (`name`, `email`, `phone`, `address`, `password`) |
-| `POST` | `/api/auth/customer/login` | Sign in customer & issue session cookie / JWT |
-| `POST` | `/api/auth/customer/logout` | Clear customer session |
-| `GET` | `/api/auth/customer/me` | Return current customer profile |
-| `PATCH` | `/api/auth/customer/me` | Update saved phone / shipping address |
-
-### 5.4 Admin Endpoints (Protected — Admin Role Required)
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `POST` | `/api/admin/auth/login` | Admin sign-in (integrates with `store/authStore.ts` & `types/dto/auth.dto.ts`) |
-| `POST` | `/api/admin/auth/logout` | Admin sign-out |
-| `GET` | `/api/admin/dashboard` | Returns KPIs: total revenue, active orders count, category count, product count, recent orders |
-| `POST` | `/api/admin/upload` | Upload image file to S3 / Cloudinary / R2 and return CDN URL |
-| **Categories** | | |
-| `POST` | `/api/admin/categories` | Create category (auto-generate unique `slug`) |
-| `PATCH` | `/api/admin/categories/:id` | Update category (if `name` changes, cascade update to products in that category) |
-| `DELETE` | `/api/admin/categories/:id` | Delete category (prevent or reassign products if any exist) |
-| **Products** | | |
-| `POST` | `/api/admin/products` | Create product (`1` main `image1`, up to `4` `galleryImages`, optional `descriptionImages`, `stockBySize`, `price`, `priceLKR`) |
-| `PATCH` | `/api/admin/products/:id` | Update product details, images, & stock |
-| `DELETE` | `/api/admin/products/:id` | Delete / archive product |
-| **Stock / Inventory** | | |
-| `GET` | `/api/admin/stock` | List all products with per-size stock levels & filter by `in_stock`, `low_stock`, `out_of_stock` |
-| `PATCH` | `/api/admin/stock/:productId` | Set exact per-item sizes & stock (`{ sizes, stockBySize }`) or add/increment stock (`{ mode: "add", deltaBySize }`) |
-| **Orders** | | |
-| `GET` | `/api/admin/orders` | List all orders with `?status=`, `?decision=Pending`, and `?search=` filters |
-| `PATCH` | `/api/admin/orders/:id/review` | Verify receipt/slip (`slipInspected: true` required for bank transfers) & accept/reject order (`orderDecision`: `"Accepted" \| "Rejected"`), updating `paymentStatus` & appending timeline entry |
-| `PATCH` | `/api/admin/orders/:id/status` | Update `status` (`OrderStatus`), `trackingCode`, and append a new `OrderTimelineEntry` (blocked past `"Order Placed"` for bank transfers until `orderDecision === "Accepted"`) |
-| **Stories** | | |
-| `POST` | `/api/admin/stories` | Publish a new story highlight |
-| `PATCH` | `/api/admin/stories/:id` | Edit story highlight |
-| `DELETE` | `/api/admin/stories/:id` | Remove story highlight |
-| **App Management & Bank Accounts** | | |
-| `PATCH` | `/api/admin/settings` | Update `christmasThemeEnabled`, `snowIntensity`, `showHolidayBanner`, `holidayBannerText`, `enabledPaymentMethods`, default currency |
-| `POST` | `/api/admin/bank-accounts` | Add a new bank transfer account (`bankName`, `branch`, `accountName`, `accountNumber`, `notes`, `active`) |
-| `PATCH` | `/api/admin/bank-accounts/:id` | Edit bank account details or toggle `active` visibility on checkout |
-| `DELETE` | `/api/admin/bank-accounts/:id` | Remove a bank account |
+| `GET` | `/api/admin/customers` | List registered customers with order count & total spend |
+| `GET` | `/api/admin/newsletter` | List/export newsletter subscribers |
 
 ---
 
-## 6. Key Business Logic & Validation Rules to Implement on Backend
+## 5. Key Business Logic & Validation Rules
 
-1. **Server-Side Price & Total Calculation:**
-   - Never trust `totalUSD` sent from the client. On `POST /api/orders`, look up each `productId` from the database and calculate `totalUSD = sum(product.price * item.qty)`.
-2. **Product Image Constraints:**
-   - `image1` (Main Image) is required.
-   - `galleryImages` must be validated to at most **4 URLs**.
-   - `descriptionImages` is an optional array of valid URLs.
-   - Automatically set `image2 = galleryImages[0] ?? image1` if `image2` is omitted.
-3. **Order Status Pipeline Validation:**
-   - Enforce valid `OrderStatus` values:
-     `"Order Placed"` → `"Atelier Tailoring"` → `"Packaging & QC"` → `"Dispatched"` → `"Delivered"`.
-   - Whenever `status` changes (or a tracking note is submitted), append a timestamped entry to `timeline`.
-4. **Online Bank Transfer Receipt / Slip Verification Rule:**
-   - On `POST /api/orders`, if `paymentMethod === "Online Bank Transfer"`, reject the request unless `bankSlipImage` is provided.
-   - Set initial `paymentStatus = "Pending Verification"` and `orderDecision = "Pending"`.
-   - On `PATCH /api/admin/orders/:id/review`, require `bankSlipImage` to exist and `slipInspected: true` before allowing `orderDecision = "Accepted"` on bank transfer orders (which updates `paymentStatus = "Verified"` and advances `status` from `"Order Placed"` to `"Atelier Tailoring"`).
-   - Block `PATCH /api/admin/orders/:id/status` from advancing a bank-transfer order past `"Order Placed"` until `orderDecision === "Accepted"`.
-5. **Guest Checkout + Tracking Support:**
-   - Customers must be able to place orders (both via `/customer/bag` and directly from `/customer/products/[id]`) **without logging in**.
-   - Anyone with a valid Order ID (`OLV-2026-XXXX`) can view tracking progress at `/customer/orders`.
-   - Security note: On public guest tracking (`GET /api/orders/track/:orderId`), consider masking sensitive PII (e.g., partial phone/address) or requiring email/phone verification if strict privacy is needed.
-6. **Stock Validation & Atomic Deduction:**
-   - On `POST /api/orders`, validate inside a database transaction that `product.stockBySize[item.size] >= item.qty` for every line item; reject with `409 Conflict` if insufficient stock or out of stock.
-   - Atomically decrement `stockBySize[item.size]` on order placement, and restore stock if an admin rejects/cancels an order.
-7. **Category Cascade Rename:**
-   - If an admin renames a category, either reference categories by `categoryId` in SQL or update matching products so category filters stay consistent.
+1. **Server-Side Pricing & Currency:**
+   - Never trust client-supplied totals. On `POST /api/orders`, fetch each `productId` from DB and compute `totalUSD = sum(product.price * item.qty)` and `totalLKR = sum(product.priceLKR * item.qty)`.
+   - If `priceLKR` is omitted on product creation, default to `Math.round(price * settings.exchangeRateLKR)` (`300`).
+2. **Atomic Stock Deduction & Restoration:**
+   - Inside a DB transaction on `POST /api/orders`, verify `stockBySize[item.size] >= item.qty` for all items. Return `409 Conflict` if any item lacks stock.
+   - Decrement `stockBySize[item.size]` atomically.
+   - If an admin sets `orderDecision = "Rejected"`, restore `item.qty` back to `stockBySize[item.size]` inside a transaction.
+   - Stock status thresholds (matching `lib/stock.ts`): `out_of_stock` (`<= 0`), `low_stock` (`1..5`), `in_stock` (`> 5`).
+3. **Product Image Constraints:**
+   - `image1` is required.
+   - `galleryImages` max length is **4**.
+   - `image2` defaults to `galleryImages[0] ?? image1` if omitted.
+4. **Bank Transfer Verification & Order Pipeline:**
+   - `enabledPaymentMethods` must always keep at least 1 method enabled.
+   - If `paymentMethod === "Online Bank Transfer"`, `bankSlipImage` is **required** on `POST /api/orders`; initial state is `paymentStatus = "Pending Verification"`, `orderDecision = "Pending"`, `status = "Order Placed"`.
+   - `PATCH /api/admin/orders/:id/review` requires `slipInspected: true` and an existing `bankSlipImage` before accepting a bank transfer order. Accepting sets `orderDecision = "Accepted"`, `paymentStatus = "Verified"`, `status = "Atelier Tailoring"`, and appends a timeline entry.
+   - `PATCH /api/admin/orders/:id/status` must block advancing a bank transfer order past `"Order Placed"` while `orderDecision !== "Accepted"`.
+   - Every status change appends an `OrderTimelineEntry` (`status`, `note`, `timestamp`).
+5. **Order ID Generation:**
+   - Generate unique human-readable IDs in the format `OLV-YYYY-XXXX` (e.g., `OLV-2026-1042`).
+6. **Category Rename Cascade:**
+   - When `PATCH /api/admin/categories/:id` changes `name`, regenerate `slug` and update `category` on all linked products (or resolve via `categoryId` FK).
 
 ---
 
-## 7. Security, Environment & Next.js Configuration Checklist
+## 6. Security, Environment & Migration Checklist
 
-### Environment Variables (`.env.local` / `.env`)
+### Environment Variables (`.env`)
 ```env
-# Database
 DATABASE_URL="postgresql://user:password@localhost:5432/oleeviya_db"
-
-# Frontend -> Backend API Base URL (used in utils/axios.ts)
 NEXT_PUBLIC_API_BASE_URL="http://localhost:3000/api"
 
-# Auth Secrets
 JWT_SECRET="replace-with-strong-random-secret"
+JWT_REFRESH_SECRET="replace-with-strong-refresh-secret"
 ADMIN_COOKIE_NAME="oleeviya-admin-session"
 CUSTOMER_COOKIE_NAME="oleeviya-customer-session"
 
-# Image Storage (example: Cloudinary or AWS S3)
 CLOUDINARY_CLOUD_NAME=""
 CLOUDINARY_API_KEY=""
 CLOUDINARY_API_SECRET=""
 ```
 
-### Additional Production Readiness Items
-- **Route Protection (`middleware.ts`):** Protect `/admin/*` pages and `/api/admin/*` routes so unauthenticated users are redirected to `/sign-in` (note: `/admin/*` currently runs without login gate).
-- **Rate Limiting:** Protect `POST /api/orders`, `GET /api/orders/track/:orderId`, `POST /api/newsletter`, and login endpoints.
-- **`next.config.ts`:** Add your image CDN domain (`res.cloudinary.com`, `images.unsplash.com`, S3 bucket host) under `images.remotePatterns` if switching from `<img>` to `next/image`.
-- **Replace Zustand `localStorage` Persistence:**
-  - Keep only UI state (`cart` for guests, `currency`, `toast`, `isCartOpen`) in Zustand.
-  - Fetch `products`, `categories`, `stories`, `orders`, and `appSettings` from backend APIs using `@tanstack/react-query` (already installed in `package.json`) and `utils/axios.ts`.
+### Production Hardening
+- **Middleware (`middleware.ts`):** Gate `/admin/*` and `/api/admin/*` behind valid Admin JWT verification.
+- **Rate Limiting:** Apply rate limits to `POST /api/orders`, `GET /api/orders/track/:orderId`, `POST /api/orders/upload-slip`, `POST /api/newsletter`, and auth endpoints.
+- **CORS & File Upload Safety:** Validate file magic bytes/MIME types (`image/jpeg`, `image/png`, `image/webp`) and enforce `5MB` max upload size.
+- **Frontend Migration:** Replace `localStorage` persistence in `store/storefrontStore.ts` (keep only guest `cart`, `currency`, and UI state locally) with `@tanstack/react-query` + `utils/axios.ts` calls to the endpoints above.

@@ -2,7 +2,7 @@ const CHUNK_PUBLIC_PATH = "server/app/(main)/admin/orders/page.js";
 const runtime = require("../../../../chunks/ssr/[turbopack]_runtime.js");
 runtime.loadChunk("server/chunks/ssr/node_modules_next_dist_7c458f._.js");
 runtime.loadChunk("server/chunks/ssr/[root of the server]__550d4a._.js");
-runtime.loadChunk("server/chunks/ssr/_d8448e._.js");
+runtime.loadChunk("server/chunks/ssr/_85e591._.js");
 runtime.loadChunk("server/chunks/ssr/_1c1325._.css");
 runtime.loadChunk("server/chunks/ssr/_c1433f._.js");
 runtime.loadChunk("server/chunks/ssr/_d13b36._.js");

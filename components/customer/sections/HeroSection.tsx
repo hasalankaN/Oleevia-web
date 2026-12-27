@@ -5,6 +5,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 
 import { SparkleIcon } from "@/components/shared/SparkleIcon";
+import { useSettings } from "@/hooks/useStorefront";
 import {
   formatProductPrice,
   useStorefrontStore,
@@ -39,15 +40,31 @@ export function HeroSection() {
   const products = useStorefrontStore((s) => s.products);
   const featuredPiece = products[0];
 
+  const { data: settings } = useSettings();
+  const slides =
+    settings?.heroSlides && settings.heroSlides.length > 0
+      ? settings.heroSlides.map((s) => ({
+          src: s.image,
+          alt: s.alt,
+          fallback:
+            "https://placehold.co/800x1000/EAD0C8/59121C?text=Oleeviya+Editorial",
+        }))
+      : HERO_SLIDES;
+
   const [activeSlide, setActiveSlide] = useState(0);
 
   useEffect(() => {
+    setActiveSlide(0);
+  }, [slides.length]);
+
+  useEffect(() => {
+    if (slides.length <= 1) return;
     const timer = setInterval(() => {
-      setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length);
+      setActiveSlide((prev) => (prev + 1) % slides.length);
     }, SLIDE_INTERVAL_MS);
 
     return () => clearInterval(timer);
-  }, []);
+  }, [slides.length]);
 
   return (
     <section className="relative pt-6 pb-16 sm:pt-10 sm:pb-20 lg:pt-12 lg:pb-24 bg-blush-100 overflow-hidden flex items-center">
@@ -146,7 +163,7 @@ export function HeroSection() {
           <div className="lg:col-span-6 relative order-1 lg:order-2">
             <div className="relative mx-auto max-w-md lg:max-w-none">
               <div className="img-curtain reveal-up overflow-hidden rounded-[28px] sm:rounded-3xl shadow-2xl shadow-burgundy/15 aspect-[4/5] bg-blush-200 relative">
-                {HERO_SLIDES.map((slide, idx) => {
+                {slides.map((slide, idx) => {
                   const isActive = idx === activeSlide;
 
                   return (
@@ -174,7 +191,7 @@ export function HeroSection() {
 
                 {/* Subtle Cinematic Progress Indicators */}
                 <div className="absolute top-4 right-4 z-10 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-blush-50/45 backdrop-blur-md">
-                  {HERO_SLIDES.map((slide, idx) => (
+                  {slides.map((slide, idx) => (
                     <button
                       key={slide.src}
                       type="button"

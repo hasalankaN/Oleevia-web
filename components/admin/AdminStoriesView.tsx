@@ -1,232 +1,222 @@
 "use client";
 
 import React, { useState } from "react";
-
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 
+import { canAdminWrite, useAdminMe } from "@/hooks/useAdminAuth";
+import {
+  useAdminCategories,
+  useAdminStories,
+  useCreateStory,
+  useDeleteStory,
+  useUpdateStory,
+} from "@/hooks/useAdminCatalog";
+import { AdminErrorInline } from "@/components/admin/AdminErrorInline";
+import { ImageUploader } from "@/components/admin/ImageUploader";
 import { useStorefrontStore } from "@/store/storefrontStore";
-import type { StoryHighlight } from "@/types/product";
+import { getApiErrorMessage } from "@/utils/axios";
+import type { Story } from "@/types/api";
 
 export function AdminStoriesView() {
-  const stories = useStorefrontStore((s) => s.stories);
-  const categories = useStorefrontStore((s) => s.categories);
-  const addStory = useStorefrontStore((s) => s.addStory);
-  const updateStory = useStorefrontStore((s) => s.updateStory);
-  const deleteStory = useStorefrontStore((s) => s.deleteStory);
+  const { data: adminUser } = useAdminMe();
+  const canWrite = canAdminWrite(adminUser);
   const showToast = useStorefrontStore((s) => s.showToast);
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingStory, setEditingStory] = useState<StoryHighlight | null>(null);
+  const storiesQuery = useAdminStories();
+  const categoriesQuery = useAdminCategories();
+  const createMutation = useCreateStory();
+  const updateMutation = useUpdateStory();
+  const deleteMutation = useDeleteStory();
 
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Story | null>(null);
   const [label, setLabel] = useState("");
   const [title, setTitle] = useState("");
   const [caption, setCaption] = useState("");
   const [image, setImage] = useState("");
   const [thumb, setThumb] = useState("");
   const [targetCategory, setTargetCategory] = useState("All");
+  const [formError, setFormError] = useState<unknown>(null);
 
-  const openCreateModal = () => {
-    setEditingStory(null);
+  const stories = storiesQuery.data?.items ?? [];
+  const categories = categoriesQuery.data?.items ?? [];
+
+  const openCreate = () => {
+    setEditing(null);
     setLabel("");
     setTitle("");
     setCaption("");
-    setImage(
-      "https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=700&q=85"
-    );
+    setImage("");
     setThumb("");
     setTargetCategory("All");
-    setIsModalOpen(true);
+    setFormError(null);
+    setModalOpen(true);
   };
 
-  const openEditModal = (story: StoryHighlight) => {
-    setEditingStory(story);
+  const openEdit = (story: Story) => {
+    setEditing(story);
     setLabel(story.label);
     setTitle(story.title);
-    setCaption(story.caption);
+    setCaption(story.caption ?? "");
     setImage(story.image);
     setThumb(story.thumb);
-    setTargetCategory(story.targetCategory);
-    setIsModalOpen(true);
+    setTargetCategory(story.targetCategory || "All");
+    setFormError(null);
+    setModalOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canWrite) return;
+    setFormError(null);
 
-    if (!label.trim() || !title.trim()) return;
-
-    const finalImage =
-      image.trim() ||
-      "https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=700&q=85";
-    const finalThumb = thumb.trim() || finalImage;
-
-    if (editingStory) {
-      updateStory(editingStory.id, {
+    try {
+      const payload = {
         label: label.trim(),
         title: title.trim(),
-        caption: caption.trim(),
-        image: finalImage,
-        thumb: finalThumb,
-        targetCategory,
-      });
-      showToast(`Story "${label.trim()}" updated`);
-    } else {
-      addStory({
-        label: label.trim(),
-        title: title.trim(),
-        caption:
-          caption.trim() ||
-          "Discover seasonal silhouettes curated by the Oleeviya atelier.",
-        image: finalImage,
-        thumb: finalThumb,
-        targetCategory,
-      });
-      showToast(`Story "${label.trim()}" published to storefront`);
+        caption: caption.trim() || undefined,
+        image: image.trim(),
+        thumb: thumb.trim() || image.trim(),
+        targetCategory: targetCategory || "All",
+      };
+      if (editing) {
+        await updateMutation.mutateAsync({ id: editing.id, payload });
+        showToast("Story updated.");
+      } else {
+        await createMutation.mutateAsync(payload);
+        showToast("Story created.");
+      }
+      setModalOpen(false);
+    } catch (err) {
+      setFormError(err);
+      showToast(getApiErrorMessage(err));
     }
+  };
 
-    setIsModalOpen(false);
+  const handleDelete = async (story: Story) => {
+    if (!canWrite) return;
+    const ok = window.confirm(`Delete story "${story.label}"?`);
+    if (!ok) return;
+
+    try {
+      await deleteMutation.mutateAsync(story.id);
+      showToast("Story deleted.");
+    } catch (err) {
+      showToast(getApiErrorMessage(err));
+    }
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <span className="text-[10px] uppercase tracking-[0.26em] text-blush-400 font-semibold">
-            Editorial Highlights
-          </span>
-          <h1 className="font-serif text-3xl sm:text-4xl text-burgundy mt-1">
-            Boutique Stories
-          </h1>
-          <p className="text-xs sm:text-sm text-burgundy/70 mt-1">
-            Create and manage the story highlights shown at the top of the
-            customer storefront.
+          <h1 className="font-serif text-3xl text-burgundy">Stories</h1>
+          <p className="mt-1 text-sm text-burgundy/70">
+            Manage storefront story highlights and category links.
           </p>
         </div>
-
-        <button
-          onClick={openCreateModal}
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-burgundy text-blush-100 text-xs uppercase tracking-[0.18em] font-medium hover:bg-burgundy-dark transition shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Story</span>
-        </button>
+        {canWrite ? (
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-burgundy px-4 py-2.5 text-xs font-medium text-blush-100 hover:bg-burgundy/90"
+          >
+            <Plus className="h-4 w-4" />
+            Add Story
+          </button>
+        ) : null}
       </div>
 
-      {/* Stories Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {stories.map((story) => (
-          <div
-            key={story.id}
-            className="rounded-3xl overflow-hidden bg-blush-100/60 border border-burgundy/10 flex flex-col justify-between"
-          >
-            <div>
-              <div className="relative h-52 bg-blush-200 overflow-hidden">
-                <img
-                  src={story.image}
-                  alt={story.title}
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-burgundy/80 via-burgundy/20 to-transparent" />
+      {storiesQuery.isError ? (
+        <AdminErrorInline error={storiesQuery.error} />
+      ) : null}
 
-                {/* Circle Ring Thumb Preview */}
-                <div className="absolute top-3 left-3 flex items-center gap-2.5 bg-blush-50/90 backdrop-blur-sm pr-3 pl-1 py-1 rounded-full">
-                  <img
-                    src={story.thumb}
-                    alt={story.label}
-                    className="w-7 h-7 rounded-full object-cover border border-burgundy/30"
-                  />
-                  <span className="text-[11px] font-semibold text-burgundy">
-                    {story.label}
-                  </span>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {storiesQuery.isLoading ? (
+          <p className="text-sm text-burgundy/60">Loading stories...</p>
+        ) : stories.length === 0 ? (
+          <p className="text-sm text-burgundy/60">No stories yet.</p>
+        ) : (
+          stories.map((story) => (
+            <div
+              key={story.id}
+              className="overflow-hidden rounded-2xl border border-burgundy/10 bg-white/85 shadow-sm"
+            >
+              <img
+                src={story.image}
+                alt={story.title}
+                className="h-44 w-full object-cover bg-blush-100"
+              />
+              <div className="p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wider text-burgundy/55">
+                      {story.label} • → {story.targetCategory}
+                    </p>
+                    <h3 className="font-serif text-lg text-burgundy">
+                      {story.title}
+                    </h3>
+                  </div>
+                  {canWrite ? (
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(story)}
+                        className="rounded-lg p-1.5 text-burgundy/70 hover:bg-blush-100"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(story)}
+                        className="rounded-lg p-1.5 text-red-600/80 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
-
-                <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-burgundy/90 text-[10px] font-medium uppercase tracking-wider text-blush-100">
-                  {story.targetCategory}
-                </span>
-
-                <div className="absolute bottom-3 left-4 right-4 text-blush-50">
-                  <h2 className="font-serif text-2xl leading-tight">
-                    {story.title}
-                  </h2>
-                </div>
-              </div>
-
-              <div className="p-4 sm:p-5">
-                <p className="text-xs text-burgundy/75 leading-relaxed line-clamp-2">
-                  {story.caption}
-                </p>
+                {story.caption ? (
+                  <p className="mt-2 line-clamp-2 text-xs text-burgundy/70">
+                    {story.caption}
+                  </p>
+                ) : null}
               </div>
             </div>
-
-            <div className="px-4 pb-4 sm:px-5 sm:pb-5 flex items-center justify-end gap-2 border-t border-burgundy/10 pt-3">
-              <button
-                onClick={() => openEditModal(story)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-blush-50 border border-burgundy/15 text-xs font-medium text-burgundy hover:bg-burgundy hover:text-blush-100 transition"
-              >
-                <Pencil className="w-3.5 h-3.5" />
-                <span>Edit</span>
-              </button>
-              <button
-                onClick={() => {
-                  deleteStory(story.id);
-                  showToast(`Removed story "${story.label}"`);
-                }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-blush-50 border border-burgundy/15 text-xs font-medium text-burgundy/80 hover:bg-burgundy hover:text-blush-100 transition"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Delete</span>
-              </button>
-            </div>
-          </div>
-        ))}
+          ))
+        )}
       </div>
 
-      {/* Add / Edit Story Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div
-            onClick={() => setIsModalOpen(false)}
-            className="absolute inset-0 bg-burgundy/40 backdrop-blur-sm"
-          />
-          <form
-            onSubmit={handleSubmit}
-            className="relative z-10 w-full sm:max-w-lg bg-blush-50 rounded-t-3xl sm:rounded-3xl p-6 sm:p-8 shadow-2xl border border-burgundy/15 space-y-4 max-h-[90dvh] overflow-y-auto"
-          >
-            <div className="flex items-center justify-between">
+      {modalOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-burgundy/40 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between">
               <h2 className="font-serif text-2xl text-burgundy">
-                {editingStory ? "Edit Story" : "Publish New Story"}
+                {editing ? "Edit Story" : "New Story"}
               </h2>
               <button
                 type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="p-2 rounded-full hover:bg-burgundy/10 text-burgundy"
+                onClick={() => setModalOpen(false)}
+                className="rounded-full p-1 hover:bg-blush-100"
               >
-                <X className="w-5 h-5" />
+                <X className="h-5 w-5" />
               </button>
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div>
-                <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1">
-                  Short Ring Label
-                </label>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <AdminErrorInline error={formError} />
+              <div className="grid grid-cols-2 gap-3">
                 <input
                   type="text"
                   required
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
-                  placeholder="e.g. Holiday '26"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
+                  placeholder="Short Label"
+                  className="rounded-lg border border-burgundy/20 px-3 py-2 text-xs"
                 />
-              </div>
-
-              <div>
-                <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1">
-                  Target Category
-                </label>
                 <select
                   value={targetCategory}
                   onChange={(e) => setTargetCategory(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
+                  className="rounded-lg border border-burgundy/20 px-3 py-2 text-xs"
                 >
                   <option value="All">All</option>
                   {categories.map((c) => (
@@ -236,79 +226,55 @@ export function AdminStoriesView() {
                   ))}
                 </select>
               </div>
-            </div>
-
-            <div>
-              <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1">
-                Story Headline
-              </label>
               <input
                 type="text"
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Christmas Velvet Edit"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
+                placeholder="Story Title"
+                className="w-full rounded-lg border border-burgundy/20 px-3 py-2 text-xs"
               />
-            </div>
-
-            <div>
-              <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1">
-                Story Caption
-              </label>
               <textarea
-                rows={2}
                 value={caption}
                 onChange={(e) => setCaption(e.target.value)}
-                placeholder="Candlelit silhouettes crafted for the festive season..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
+                rows={2}
+                placeholder="Caption (optional)"
+                className="w-full rounded-lg border border-burgundy/20 p-2 text-xs"
               />
-            </div>
-
-            <div>
-              <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1">
-                Full Story Image URL
-              </label>
-              <input
-                type="url"
+              <ImageUploader
+                label="Story Image"
                 value={image}
-                onChange={(e) => setImage(e.target.value)}
-                placeholder="https://images.unsplash.com/..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
+                onChange={setImage}
+                disabled={!canWrite}
               />
-            </div>
-
-            <div>
-              <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1">
-                Thumbnail Image URL (Optional)
-              </label>
-              <input
-                type="url"
+              <ImageUploader
+                label="Thumbnail Image (optional, defaults to Story Image)"
                 value={thumb}
-                onChange={(e) => setThumb(e.target.value)}
-                placeholder="Leave blank to use main story image"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
+                onChange={setThumb}
+                disabled={!canWrite}
               />
-            </div>
-
-            <div className="flex justify-end gap-3 pt-3">
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="px-5 py-2.5 rounded-full border border-burgundy/25 text-xs uppercase tracking-widest text-burgundy"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-6 py-2.5 rounded-full bg-burgundy text-blush-100 text-xs uppercase tracking-widest font-medium hover:bg-burgundy-dark transition"
-              >
-                {editingStory ? "Save Changes" : "Publish Story"}
-              </button>
-            </div>
-          </form>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="rounded-lg border border-burgundy/20 px-4 py-2 text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    createMutation.isPending || updateMutation.isPending
+                  }
+                  className="rounded-lg bg-burgundy px-4 py-2 text-xs font-medium text-blush-100 disabled:opacity-50"
+                >
+                  {editing ? "Save Changes" : "Create Story"}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

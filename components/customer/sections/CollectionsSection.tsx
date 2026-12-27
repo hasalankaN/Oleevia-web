@@ -60,7 +60,7 @@ export function CollectionsSection({
                 col.name
               )}`}
               onClick={() => setActiveCategory(col.name)}
-              className="snap-start shrink-0 w-[72vw] sm:w-64 md:w-auto group relative overflow-hidden rounded-2xl sm:rounded-3xl aspect-[3/4] bg-blush-200 block reveal-up"
+              className="snap-start shrink-0 w-[72vw] sm:w-64 md:w-auto group relative overflow-hidden rounded-2xl sm:rounded-3xl aspect-[3/4] bg-blush-200 block"
               style={{ transitionDelay: `${(idx % 3) * 140}ms` }}
             >
               <img

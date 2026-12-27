@@ -10,6 +10,7 @@ import { useStorefrontStore } from "@/store/storefrontStore";
 import type { CategoryFilter } from "@/types/product";
 
 const NAV_LINKS = [
+  { label: "Home", href: "/customer" },
   { label: "New Arrivals", href: "/customer/new-arrivals" },
   { label: "Collections", href: "/customer/collections" },
   { label: "Lookbook", href: "/customer/lookbook" },

@@ -896,16 +896,9 @@ export const useStorefrontStore = create<StorefrontState>()(
       name: "oleevia-storefront-v1",
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
-        categories: state.categories,
-        products: state.products,
-        stories: state.stories,
-        appSettings: state.appSettings,
         currency: state.currency,
         wishlistIds: state.wishlistIds,
         cart: state.cart,
-        customerUser: state.customerUser,
-        registeredCustomers: state.registeredCustomers,
-        orders: state.orders,
       }),
     }
   )

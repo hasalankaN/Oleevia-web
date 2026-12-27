@@ -5,6 +5,8 @@ import { ThemeProvider } from "next-themes";
 
 import "./globals.css";
 import "@/public/icons.css";
+import { QueryProvider } from "@/components/providers/QueryProvider";
+import { StorefrontBootstrapBridge } from "@/components/providers/StorefrontBootstrapBridge";
 
 export const metadata: Metadata = {
   title: "Oleeviya Clothing — Find Your Everyday Elegance",
@@ -37,7 +39,10 @@ export default function RootLayout({
           enableSystem={false}
           disableTransitionOnChange
         >
-          {children}
+          <QueryProvider>
+            <StorefrontBootstrapBridge />
+            {children}
+          </QueryProvider>
         </ThemeProvider>
       </body>
     </html>

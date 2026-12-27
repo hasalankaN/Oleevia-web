@@ -1,285 +1,346 @@
 "use client";
 
 import React, { useState } from "react";
-
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 
+import { canAdminWrite, useAdminMe } from "@/hooks/useAdminAuth";
+import {
+  useAdminCategories,
+  useCreateCategory,
+  useDeleteCategory,
+  useUpdateCategory,
+} from "@/hooks/useAdminCatalog";
+import { AdminErrorInline } from "@/components/admin/AdminErrorInline";
+import { ImageUploader } from "@/components/admin/ImageUploader";
 import { useStorefrontStore } from "@/store/storefrontStore";
-import type { CategoryItem } from "@/types/product";
+import { ApiError, getApiErrorMessage } from "@/utils/axios";
+import type { Category } from "@/types/api";
 
 export function AdminCategoriesView() {
-  const categories = useStorefrontStore((s) => s.categories);
-  const products = useStorefrontStore((s) => s.products);
-  const addCategory = useStorefrontStore((s) => s.addCategory);
-  const updateCategory = useStorefrontStore((s) => s.updateCategory);
-  const deleteCategory = useStorefrontStore((s) => s.deleteCategory);
+  const { data: adminUser } = useAdminMe();
+  const canWrite = canAdminWrite(adminUser);
   const showToast = useStorefrontStore((s) => s.showToast);
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingCategory, setEditingCategory] = useState<CategoryItem | null>(
-    null
-  );
+  const categoriesQuery = useAdminCategories();
+  const createMutation = useCreateCategory();
+  const updateMutation = useUpdateCategory();
+  const deleteMutation = useDeleteCategory();
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Category | null>(null);
   const [name, setName] = useState("");
   const [tag, setTag] = useState("");
   const [subtitle, setSubtitle] = useState("");
   const [image, setImage] = useState("");
-  const [featured, setFeatured] = useState(true);
+  const [featured, setFeatured] = useState(false);
+  const [formError, setFormError] = useState<unknown>(null);
 
-  const openCreateModal = () => {
-    setEditingCategory(null);
+  const [reassignTarget, setReassignTarget] = useState<Category | null>(null);
+  const [reassignToId, setReassignToId] = useState("");
+  const [deleteError, setDeleteError] = useState<unknown>(null);
+
+  const categories = categoriesQuery.data?.items ?? [];
+
+  const openCreate = () => {
+    setEditing(null);
     setName("");
-    setTag(`0${categories.length + 1} / Edit`);
+    setTag("");
     setSubtitle("");
-    setImage(
-      "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=800&q=85"
-    );
-    setFeatured(true);
-    setIsModalOpen(true);
+    setImage("");
+    setFeatured(false);
+    setFormError(null);
+    setModalOpen(true);
   };
 
-  const openEditModal = (cat: CategoryItem) => {
-    setEditingCategory(cat);
+  const openEdit = (cat: Category) => {
+    setEditing(cat);
     setName(cat.name);
     setTag(cat.tag);
-    setSubtitle(cat.subtitle);
+    setSubtitle(cat.subtitle ?? "");
     setImage(cat.image);
     setFeatured(cat.featured);
-    setIsModalOpen(true);
+    setFormError(null);
+    setModalOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canWrite) return;
+    setFormError(null);
 
-    if (!name.trim()) return;
+    try {
+      if (editing) {
+        await updateMutation.mutateAsync({
+          id: editing.id,
+          payload: {
+            name: name.trim(),
+            tag: tag.trim(),
+            subtitle: subtitle.trim() || undefined,
+            image: image.trim(),
+            featured,
+          },
+        });
+        showToast("Category updated.");
+      } else {
+        await createMutation.mutateAsync({
+          name: name.trim(),
+          tag: tag.trim(),
+          subtitle: subtitle.trim() || undefined,
+          image: image.trim(),
+          featured,
+        });
+        showToast("Category created.");
+      }
+      setModalOpen(false);
+    } catch (err) {
+      setFormError(err);
+      showToast(getApiErrorMessage(err));
+    }
+  };
 
-    if (editingCategory) {
-      updateCategory(editingCategory.id, {
-        name: name.trim(),
-        tag: tag.trim() || editingCategory.tag,
-        subtitle: subtitle.trim(),
-        image: image.trim() || editingCategory.image,
-        featured,
-      });
-      showToast(`Category "${name.trim()}" updated`);
-    } else {
-      addCategory({
-        name: name.trim(),
-        tag: tag.trim() || `0${categories.length + 1} / Collection`,
-        subtitle:
-          subtitle.trim() || "Curated small-batch silhouettes for timeless grace.",
-        image:
-          image.trim() ||
-          "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=800&q=85",
-        featured,
-      });
-      showToast(`Category "${name.trim()}" added to storefront`);
+  const handleDelete = async (cat: Category, reassignTo?: string) => {
+    if (!canWrite) return;
+    setDeleteError(null);
+
+    if (!reassignTo) {
+      const ok = window.confirm(`Delete category "${cat.name}"?`);
+      if (!ok) return;
     }
 
-    setIsModalOpen(false);
-  };
-
-  const handleDelete = (cat: CategoryItem) => {
-    deleteCategory(cat.id);
-    showToast(`Deleted category "${cat.name}"`);
+    try {
+      await deleteMutation.mutateAsync({ id: cat.id, reassignTo });
+      showToast(`Category "${cat.name}" deleted.`);
+      setReassignTarget(null);
+      setReassignToId("");
+    } catch (err) {
+      if (err instanceof ApiError && err.isConflict && !reassignTo) {
+        const firstOther = categories.find((c) => c.id !== cat.id);
+        setReassignTarget(cat);
+        setReassignToId(firstOther?.id ?? "");
+        setDeleteError(err);
+      } else {
+        setDeleteError(err);
+        showToast(getApiErrorMessage(err));
+      }
+    }
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <span className="text-[10px] uppercase tracking-[0.26em] text-blush-400 font-semibold">
-            Catalog Structure
-          </span>
-          <h1 className="font-serif text-3xl sm:text-4xl text-burgundy mt-1">
-            Category Management
-          </h1>
-          <p className="text-xs sm:text-sm text-burgundy/70 mt-1">
-            Add or edit categories here—changes sync immediately with the
-            customer storefront filters and collections.
+          <h1 className="font-serif text-3xl text-burgundy">Categories</h1>
+          <p className="mt-1 text-sm text-burgundy/70">
+            Manage storefront collections and featured categories.
           </p>
         </div>
-
-        <button
-          onClick={openCreateModal}
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-burgundy text-blush-100 text-xs uppercase tracking-[0.18em] font-medium hover:bg-burgundy-dark transition shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Category</span>
-        </button>
+        {canWrite ? (
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-burgundy px-4 py-2.5 text-xs font-medium text-blush-100 hover:bg-burgundy/90"
+          >
+            <Plus className="h-4 w-4" />
+            Add Category
+          </button>
+        ) : null}
       </div>
 
-      {/* Responsive Categories Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {categories.map((cat) => {
-          const productCount = products.filter(
-            (p) => p.category === cat.name
-          ).length;
+      {categoriesQuery.isError ? (
+        <AdminErrorInline error={categoriesQuery.error} />
+      ) : null}
 
-          return (
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {categoriesQuery.isLoading ? (
+          <p className="text-sm text-burgundy/60">Loading categories...</p>
+        ) : categories.length === 0 ? (
+          <p className="text-sm text-burgundy/60">No categories found.</p>
+        ) : (
+          categories.map((cat) => (
             <div
               key={cat.id}
-              className="rounded-3xl overflow-hidden bg-blush-100/60 border border-burgundy/10 flex flex-col justify-between"
+              className="overflow-hidden rounded-2xl border border-burgundy/10 bg-white/85 shadow-sm"
             >
-              <div>
-                <div className="relative h-48 bg-blush-200 overflow-hidden">
-                  <img
-                    src={cat.image}
-                    alt={cat.name}
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-burgundy/70 via-transparent to-transparent" />
-                  <div className="absolute top-3 right-3 flex items-center gap-1.5">
-                    {cat.featured && (
-                      <span className="px-2.5 py-1 rounded-full bg-blush-50/90 text-[10px] font-semibold uppercase tracking-wider text-burgundy">
-                        Featured
-                      </span>
-                    )}
-                    <span className="px-2.5 py-1 rounded-full bg-burgundy text-[10px] font-semibold text-blush-100">
-                      {productCount} items
-                    </span>
-                  </div>
-                  <div className="absolute bottom-3 left-4 text-blush-50">
-                    <span className="text-[10px] uppercase tracking-[0.22em] text-blush-200">
-                      {cat.tag}
-                    </span>
-                    <h2 className="font-serif text-2xl">{cat.name}</h2>
-                  </div>
-                </div>
-
-                <div className="p-4 sm:p-5">
-                  <p className="text-xs text-burgundy/75 leading-relaxed">
-                    {cat.subtitle || "No description provided."}
-                  </p>
-                </div>
+              <div className="relative h-40 w-full bg-blush-100">
+                <img
+                  src={cat.image}
+                  alt={cat.name}
+                  className="h-full w-full object-cover"
+                />
+                {cat.featured ? (
+                  <span className="absolute left-3 top-3 rounded-full bg-burgundy px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-blush-100">
+                    Featured
+                  </span>
+                ) : null}
               </div>
-
-              <div className="px-4 pb-4 sm:px-5 sm:pb-5 flex items-center justify-end gap-2 border-t border-burgundy/10 pt-3">
-                <button
-                  onClick={() => openEditModal(cat)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-blush-50 border border-burgundy/15 text-xs font-medium text-burgundy hover:bg-burgundy hover:text-blush-100 transition"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                  <span>Edit</span>
-                </button>
-                <button
-                  onClick={() => handleDelete(cat)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-blush-50 border border-burgundy/15 text-xs font-medium text-burgundy/80 hover:bg-burgundy hover:text-blush-100 transition"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Delete</span>
-                </button>
+              <div className="p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="font-serif text-xl text-burgundy">
+                      {cat.name}
+                    </h3>
+                    <p className="text-[11px] uppercase tracking-wider text-burgundy/55">
+                      {cat.tag} • {cat.productCount ?? 0} products
+                    </p>
+                  </div>
+                  {canWrite ? (
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(cat)}
+                        className="rounded-lg p-1.5 text-burgundy/70 hover:bg-blush-100 hover:text-burgundy"
+                        aria-label={`Edit ${cat.name}`}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(cat)}
+                        className="rounded-lg p-1.5 text-red-600/80 hover:bg-red-50 hover:text-red-700"
+                        aria-label={`Delete ${cat.name}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+                {cat.subtitle ? (
+                  <p className="mt-2 line-clamp-2 text-xs text-burgundy/70">
+                    {cat.subtitle}
+                  </p>
+                ) : null}
               </div>
             </div>
-          );
-        })}
+          ))
+        )}
       </div>
 
-      {/* Add / Edit Category Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div
-            onClick={() => setIsModalOpen(false)}
-            className="absolute inset-0 bg-burgundy/40 backdrop-blur-sm"
-          />
-          <form
-            onSubmit={handleSubmit}
-            className="relative z-10 w-full sm:max-w-lg bg-blush-50 rounded-t-3xl sm:rounded-3xl p-6 sm:p-8 shadow-2xl border border-burgundy/15 space-y-4 max-h-[90dvh] overflow-y-auto"
-          >
-            <div className="flex items-center justify-between">
+      {/* Create / Edit Modal */}
+      {modalOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-burgundy/40 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between">
               <h2 className="font-serif text-2xl text-burgundy">
-                {editingCategory ? "Edit Category" : "Add New Category"}
+                {editing ? "Edit Category" : "New Category"}
               </h2>
               <button
                 type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="p-2 rounded-full hover:bg-burgundy/10 text-burgundy"
+                onClick={() => setModalOpen(false)}
+                className="rounded-full p-1 hover:bg-blush-100"
               >
-                <X className="w-5 h-5" />
+                <X className="h-5 w-5" />
               </button>
             </div>
-
-            <div>
-              <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1">
-                Category Name
-              </label>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <AdminErrorInline error={formError} />
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Category Name"
+                  className="rounded-lg border border-burgundy/20 px-3 py-2 text-xs"
+                />
+                <input
+                  type="text"
+                  required
+                  value={tag}
+                  onChange={(e) => setTag(e.target.value)}
+                  placeholder="Tag (e.g. Signature)"
+                  className="rounded-lg border border-burgundy/20 px-3 py-2 text-xs"
+                />
+              </div>
               <input
                 type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Bridal, Resort Wear, Accessories"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
-              />
-            </div>
-
-            <div>
-              <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1">
-                Editorial Tag
-              </label>
-              <input
-                type="text"
-                value={tag}
-                onChange={(e) => setTag(e.target.value)}
-                placeholder="04 / Bridal"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
-              />
-            </div>
-
-            <div>
-              <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1">
-                Subtitle / Description
-              </label>
-              <textarea
-                rows={2}
                 value={subtitle}
                 onChange={(e) => setSubtitle(e.target.value)}
-                placeholder="Short editorial description..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
+                placeholder="Subtitle (optional)"
+                className="w-full rounded-lg border border-burgundy/20 px-3 py-2 text-xs"
               />
-            </div>
-
-            <div>
-              <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1">
-                Cover Image URL
-              </label>
-              <input
-                type="url"
+              <ImageUploader
+                label="Category Image"
                 value={image}
-                onChange={(e) => setImage(e.target.value)}
-                placeholder="https://images.unsplash.com/..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
+                onChange={setImage}
+                disabled={!canWrite}
               />
-            </div>
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={featured}
+                  onChange={(e) => setFeatured(e.target.checked)}
+                  className="h-4 w-4 accent-burgundy"
+                />
+                <span>Featured on storefront</span>
+              </label>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="rounded-lg border border-burgundy/20 px-4 py-2 text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    createMutation.isPending || updateMutation.isPending
+                  }
+                  className="rounded-lg bg-burgundy px-4 py-2 text-xs font-medium text-blush-100 disabled:opacity-50"
+                >
+                  {editing ? "Save Changes" : "Create Category"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
 
-            <label className="flex items-center gap-2.5 text-sm text-burgundy cursor-pointer pt-1">
-              <input
-                type="checkbox"
-                checked={featured}
-                onChange={(e) => setFeatured(e.target.checked)}
-                className="rounded border-burgundy/30"
-              />
-              <span>Show on Home Curated Collections</span>
-            </label>
-
-            <div className="flex justify-end gap-3 pt-3">
+      {/* Reassign Dialog on 409 */}
+      {reassignTarget ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-burgundy/40 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl">
+            <h2 className="font-serif text-xl text-burgundy">
+              Reassign Products Before Deleting
+            </h2>
+            <AdminErrorInline error={deleteError} />
+            <p className="text-xs text-burgundy/75">
+              Choose a category to move products from{" "}
+              <strong>{reassignTarget.name}</strong> into:
+            </p>
+            <select
+              value={reassignToId}
+              onChange={(e) => setReassignToId(e.target.value)}
+              className="w-full rounded-lg border border-burgundy/20 px-3 py-2 text-xs"
+            >
+              {categories
+                .filter((c) => c.id !== reassignTarget.id)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+            </select>
+            <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="px-5 py-2.5 rounded-full border border-burgundy/25 text-xs uppercase tracking-widest text-burgundy"
+                onClick={() => setReassignTarget(null)}
+                className="rounded-lg border border-burgundy/20 px-4 py-2 text-xs"
               >
                 Cancel
               </button>
               <button
-                type="submit"
-                className="px-6 py-2.5 rounded-full bg-burgundy text-blush-100 text-xs uppercase tracking-widest font-medium hover:bg-burgundy-dark transition"
+                type="button"
+                disabled={!reassignToId || deleteMutation.isPending}
+                onClick={() => handleDelete(reassignTarget, reassignToId)}
+                className="rounded-lg bg-red-600 px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
               >
-                {editingCategory ? "Save Changes" : "Create Category"}
+                Reassign & Delete
               </button>
             </div>
-          </form>
+          </div>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

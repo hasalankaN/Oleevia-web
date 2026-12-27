@@ -1,639 +1,647 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 
-import Link from "next/link";
-
+import { canAdminWrite, useAdminMe } from "@/hooks/useAdminAuth";
 import {
-  Landmark,
-  Pencil,
-  Plus,
-  Snowflake,
-  Sparkles,
-  Store,
-  Trash2,
-  X,
-} from "lucide-react";
-
-import {
-  DEFAULT_BANK_ACCOUNTS,
-  DEFAULT_ENABLED_PAYMENT_METHODS,
-  useStorefrontStore,
-} from "@/store/storefrontStore";
+  useAdminBankAccounts,
+  useAdminSettings,
+  useCreateBankAccount,
+  useDeleteBankAccount,
+  useUpdateAdminSettings,
+  useUpdateBankAccount,
+} from "@/hooks/useAdminManagement";
+import { AdminErrorInline } from "@/components/admin/AdminErrorInline";
+import { ImageUploader } from "@/components/admin/ImageUploader";
+import { useStorefrontStore } from "@/store/storefrontStore";
+import { getApiErrorMessage } from "@/utils/axios";
 import type {
-  BankAccountDetail,
+  BankAccount,
+  CurrencyCode,
+  HeroSlide,
   PaymentMethod,
   SnowIntensity,
-} from "@/types/product";
+} from "@/types/api";
 
-const INTENSITY_OPTIONS: {
-  value: SnowIntensity;
-  label: string;
-  desc: string;
-}[] = [
-  { value: "gentle", label: "Gentle Flurries", desc: "Soft & minimal drift" },
-  { value: "festive", label: "Festive Snowfall", desc: "Balanced luxury snow" },
-  { value: "blizzard", label: "Winter Wonderland", desc: "Rich snowfall glow" },
-];
-
-const ALL_PAYMENT_METHODS: {
-  value: PaymentMethod;
-  label: string;
-  desc: string;
-}[] = [
-  {
-    value: "Cash on Delivery",
-    label: "Cash on Delivery",
-    desc: "Customer pays cash at parcel delivery",
-  },
-  {
-    value: "Online Bank Transfer",
-    label: "Online Bank Transfer",
-    desc: "Customer transfers & uploads payment slip",
-  },
-  {
-    value: "Card",
-    label: "Card Payment",
-    desc: "Visa / Mastercard online checkout",
-  },
+const ALL_PAYMENT_METHODS: PaymentMethod[] = [
+  "Cash on Delivery",
+  "Online Bank Transfer",
+  "Card",
 ];
 
 export function AdminAppManagementView() {
-  const appSettings = useStorefrontStore((s) => s.appSettings);
-  const currency = useStorefrontStore((s) => s.currency);
-  const updateAppSettings = useStorefrontStore((s) => s.updateAppSettings);
-  const addBankAccount = useStorefrontStore((s) => s.addBankAccount);
-  const updateBankAccount = useStorefrontStore((s) => s.updateBankAccount);
-  const deleteBankAccount = useStorefrontStore((s) => s.deleteBankAccount);
-  const toggleCurrency = useStorefrontStore((s) => s.toggleCurrency);
+  const { data: adminUser } = useAdminMe();
+  const canWrite = canAdminWrite(adminUser);
   const showToast = useStorefrontStore((s) => s.showToast);
 
-  const bankAccounts = appSettings.bankAccounts ?? DEFAULT_BANK_ACCOUNTS;
-  const enabledPaymentMethods =
-    appSettings.enabledPaymentMethods ?? DEFAULT_ENABLED_PAYMENT_METHODS;
+  const settingsQuery = useAdminSettings();
+  const updateSettingsMutation = useUpdateAdminSettings();
+  const bankQuery = useAdminBankAccounts();
+  const createBankMutation = useCreateBankAccount();
+  const updateBankMutation = useUpdateBankAccount();
+  const deleteBankMutation = useDeleteBankAccount();
 
-  const [isBankModalOpen, setIsBankModalOpen] = useState(false);
-  const [editingBank, setEditingBank] = useState<BankAccountDetail | null>(
-    null
-  );
+  const [christmasThemeEnabled, setChristmasThemeEnabled] = useState(false);
+  const [snowIntensity, setSnowIntensity] = useState<SnowIntensity>("gentle");
+  const [showHolidayBanner, setShowHolidayBanner] = useState(false);
+  const [holidayBannerText, setHolidayBannerText] = useState("");
+  const [enabledPaymentMethods, setEnabledPaymentMethods] = useState<
+    PaymentMethod[]
+  >(["Cash on Delivery"]);
+  const [defaultCurrency, setDefaultCurrency] = useState<CurrencyCode>("USD");
+  const [exchangeRateLKR, setExchangeRateLKR] = useState(300);
+  const [shippingThresholdUSD, setShippingThresholdUSD] = useState(100);
+  const [heroSlides, setHeroSlides] = useState<HeroSlide[]>([]);
+  const [uploadingCount, setUploadingCount] = useState(0);
+  const [settingsError, setSettingsError] = useState<unknown>(null);
+
   const [bankName, setBankName] = useState("");
   const [branch, setBranch] = useState("");
   const [accountName, setAccountName] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [notes, setNotes] = useState("");
-  const [active, setActive] = useState(true);
+  const [bankError, setBankError] = useState<unknown>(null);
 
-  const handleToggleChristmas = () => {
-    const next = !appSettings.christmasThemeEnabled;
-
-    updateAppSettings({ christmasThemeEnabled: next });
-    showToast(
-      next
-        ? "Christmas Snowfall Theme turned ON"
-        : "Christmas Snowfall Theme turned OFF"
+  useEffect(() => {
+    const s = settingsQuery.data;
+    if (!s) return;
+    setChristmasThemeEnabled(Boolean(s.christmasThemeEnabled));
+    setSnowIntensity(s.snowIntensity ?? "gentle");
+    setShowHolidayBanner(Boolean(s.showHolidayBanner));
+    setHolidayBannerText(s.holidayBannerText ?? "");
+    setEnabledPaymentMethods(
+      Array.isArray(s.enabledPaymentMethods) && s.enabledPaymentMethods.length > 0
+        ? s.enabledPaymentMethods
+        : ["Cash on Delivery"]
     );
-  };
-
-  const handleTogglePaymentMethod = (method: PaymentMethod) => {
-    const exists = enabledPaymentMethods.includes(method);
-
-    if (exists && enabledPaymentMethods.length === 1) {
-      showToast("At least one payment method must remain enabled");
-
-      return;
-    }
-
-    const next = exists
-      ? enabledPaymentMethods.filter((m) => m !== method)
-      : [...enabledPaymentMethods, method];
-
-    updateAppSettings({ enabledPaymentMethods: next });
-    showToast(
-      exists
-        ? `${method} disabled at checkout`
-        : `${method} enabled at checkout`
+    setDefaultCurrency(s.defaultCurrency ?? "USD");
+    setExchangeRateLKR(s.exchangeRateLKR ?? 300);
+    setShippingThresholdUSD(s.shippingThresholdUSD ?? 100);
+    setHeroSlides(
+      Array.isArray(s.heroSlides)
+        ? [...s.heroSlides].sort((a, b) => a.order - b.order)
+        : []
     );
+  }, [settingsQuery.data]);
+
+  const togglePaymentMethod = (method: PaymentMethod) => {
+    setEnabledPaymentMethods((prev) => {
+      if (prev.includes(method)) {
+        if (prev.length === 1) {
+          showToast("At least one payment method must remain enabled.");
+          return prev;
+        }
+        return prev.filter((m) => m !== method);
+      }
+      return [...prev, method];
+    });
   };
 
-  const openCreateBankModal = () => {
-    setEditingBank(null);
-    setBankName("");
-    setBranch("");
-    setAccountName("Oleeviya Clothing (Pvt) Ltd");
-    setAccountNumber("");
-    setNotes("Please use your name or Order ID as the transfer reference.");
-    setActive(true);
-    setIsBankModalOpen(true);
-  };
-
-  const openEditBankModal = (bank: BankAccountDetail) => {
-    setEditingBank(bank);
-    setBankName(bank.bankName);
-    setBranch(bank.branch);
-    setAccountName(bank.accountName);
-    setAccountNumber(bank.accountNumber);
-    setNotes(bank.notes ?? "");
-    setActive(bank.active);
-    setIsBankModalOpen(true);
-  };
-
-  const handleBankSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    if (!bankName.trim() || !accountName.trim() || !accountNumber.trim()) {
-      return;
-    }
-
-    const payload = {
-      bankName: bankName.trim(),
-      branch: branch.trim() || "Main Branch",
-      accountName: accountName.trim(),
-      accountNumber: accountNumber.trim(),
-      notes: notes.trim(),
-      active,
+  const handleAddSlide = () => {
+    if (!canWrite || heroSlides.length >= 10) return;
+    const newSlide: HeroSlide = {
+      id: `slide-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      image: "",
+      alt: "",
+      link: "",
+      active: true,
+      order: heroSlides.length,
     };
-
-    if (editingBank) {
-      updateBankAccount(editingBank.id, payload);
-      showToast(`Updated ${payload.bankName} account`);
-    } else {
-      addBankAccount(payload);
-      showToast(`Added ${payload.bankName} account`);
-    }
-
-    setIsBankModalOpen(false);
+    setHeroSlides((prev) => [...prev, newSlide]);
   };
+
+  const handleUpdateSlide = (
+    id: string,
+    patch: Partial<HeroSlide>
+  ) => {
+    setHeroSlides((prev) =>
+      prev.map((slide) => (slide.id === id ? { ...slide, ...patch } : slide))
+    );
+  };
+
+  const handleMoveSlide = (index: number, direction: -1 | 1) => {
+    if (!canWrite) return;
+    const target = index + direction;
+    if (target < 0 || target >= heroSlides.length) return;
+    setHeroSlides((prev) => {
+      const next = [...prev];
+      const temp = next[index];
+      next[index] = next[target];
+      next[target] = temp;
+      return next.map((slide, idx) => ({ ...slide, order: idx }));
+    });
+  };
+
+  const handleDeleteSlide = (id: string) => {
+    if (!canWrite) return;
+    setHeroSlides((prev) =>
+      prev
+        .filter((slide) => slide.id !== id)
+        .map((slide, idx) => ({ ...slide, order: idx }))
+    );
+  };
+
+  const handleUploadingChange = (uploading: boolean) => {
+    setUploadingCount((count) => Math.max(0, count + (uploading ? 1 : -1)));
+  };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canWrite || uploadingCount > 0) return;
+    setSettingsError(null);
+
+    const normalizedSlides: HeroSlide[] = heroSlides.map((slide, idx) => ({
+      id: slide.id,
+      image: slide.image.trim(),
+      alt: slide.alt.trim(),
+      link: slide.link?.trim() ? slide.link.trim() : undefined,
+      active: slide.active,
+      order: idx,
+    }));
+
+    try {
+      await updateSettingsMutation.mutateAsync({
+        christmasThemeEnabled,
+        snowIntensity,
+        showHolidayBanner,
+        holidayBannerText: holidayBannerText.trim(),
+        enabledPaymentMethods,
+        defaultCurrency,
+        exchangeRateLKR: Math.max(1, Math.floor(exchangeRateLKR)),
+        shippingThresholdUSD: Math.max(0, Number(shippingThresholdUSD.toFixed(2))),
+        heroSlides: normalizedSlides,
+      });
+      showToast("Storefront settings saved.");
+    } catch (err) {
+      setSettingsError(err);
+      showToast(getApiErrorMessage(err));
+    }
+  };
+
+  const handleCreateBank = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canWrite) return;
+    setBankError(null);
+
+    try {
+      await createBankMutation.mutateAsync({
+        bankName: bankName.trim(),
+        branch: branch.trim(),
+        accountName: accountName.trim(),
+        accountNumber: accountNumber.trim(),
+        notes: notes.trim() || undefined,
+        active: true,
+      });
+      setBankName("");
+      setBranch("");
+      setAccountName("");
+      setAccountNumber("");
+      setNotes("");
+      showToast("Bank account added.");
+    } catch (err) {
+      setBankError(err);
+      showToast(getApiErrorMessage(err));
+    }
+  };
+
+  const handleToggleBankActive = async (acc: BankAccount) => {
+    if (!canWrite) return;
+    try {
+      await updateBankMutation.mutateAsync({
+        id: acc.id,
+        payload: { active: !acc.active },
+      });
+      showToast(`Bank account ${!acc.active ? "activated" : "deactivated"}.`);
+    } catch (err) {
+      showToast(getApiErrorMessage(err));
+    }
+  };
+
+  const handleDeleteBank = async (acc: BankAccount) => {
+    if (!canWrite) return;
+    const ok = window.confirm(`Delete bank account "${acc.bankName}"?`);
+    if (!ok) return;
+
+    try {
+      await deleteBankMutation.mutateAsync(acc.id);
+      showToast("Bank account deleted.");
+    } catch (err) {
+      showToast(getApiErrorMessage(err));
+    }
+  };
+
+  const bankAccounts = bankQuery.data?.items ?? [];
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <span className="text-[10px] uppercase tracking-[0.26em] text-blush-400 font-semibold">
-            Storefront Experience &amp; Payments
-          </span>
-          <h1 className="font-serif text-3xl sm:text-4xl text-burgundy mt-1">
-            App Management &amp; Bank Settings
-          </h1>
-          <p className="text-xs sm:text-sm text-burgundy/70 mt-1">
-            Control bank account details, accepted payment methods, seasonal
-            visual effects, and storefront display preferences in real time.
-          </p>
-        </div>
-
-        <Link
-          href="/customer"
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-blush-100 border border-burgundy/15 text-xs uppercase tracking-[0.18em] font-medium text-burgundy hover:bg-burgundy hover:text-blush-100 transition shrink-0"
-        >
-          <Store className="w-4 h-4" />
-          <span>Preview Storefront</span>
-        </Link>
+    <div className="space-y-8">
+      <div>
+        <h1 className="font-serif text-3xl text-burgundy">App Management</h1>
+        <p className="mt-1 text-sm text-burgundy/70">
+          Configure theme settings, currency, payment methods, and bank
+          accounts.
+        </p>
       </div>
 
-      {/* Payment Methods & Bank Account Management Card */}
-      <div className="rounded-3xl overflow-hidden border border-burgundy/15 bg-blush-100/60 shadow-sm p-6 sm:p-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-burgundy/10 pb-5">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-full bg-blush-50 flex items-center justify-center text-burgundy shrink-0">
-              <Landmark className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="text-[10px] uppercase tracking-[0.24em] text-blush-400 font-semibold">
-                Checkout Configuration
-              </span>
-              <h2 className="font-serif text-2xl sm:text-3xl text-burgundy">
-                Bank Accounts &amp; Payment Methods
-              </h2>
-              <p className="text-xs text-burgundy/70 mt-0.5">
-                Bank details added here are displayed directly to customers when
-                they choose Online Bank Transfer.
-              </p>
-            </div>
-          </div>
+      {/* Storefront Settings Form */}
+      <form
+        onSubmit={handleSaveSettings}
+        className="space-y-5 rounded-2xl border border-burgundy/10 bg-white/85 p-6 shadow-sm"
+      >
+        <h2 className="font-serif text-xl text-burgundy">
+          Storefront Settings
+        </h2>
+        <AdminErrorInline error={settingsQuery.error || settingsError} />
 
-          <button
-            type="button"
-            onClick={openCreateBankModal}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-burgundy text-blush-100 text-xs uppercase tracking-[0.18em] font-medium hover:bg-burgundy-dark transition shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Bank Account</span>
-          </button>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label className="flex items-center gap-2.5 text-xs font-medium">
+            <input
+              type="checkbox"
+              disabled={!canWrite}
+              checked={christmasThemeEnabled}
+              onChange={(e) => setChristmasThemeEnabled(e.target.checked)}
+              className="h-4 w-4 accent-burgundy"
+            />
+            <span>Enable Christmas Theme / Snow</span>
+          </label>
+
+          <label className="flex items-center gap-2.5 text-xs font-medium">
+            <input
+              type="checkbox"
+              disabled={!canWrite}
+              checked={showHolidayBanner}
+              onChange={(e) => setShowHolidayBanner(e.target.checked)}
+              className="h-4 w-4 accent-burgundy"
+            />
+            <span>Show Holiday Banner</span>
+          </label>
         </div>
 
-        {/* Payment Method Toggles */}
-        <div className="space-y-2.5">
-          <label className="text-xs uppercase tracking-[0.2em] text-burgundy/75 font-semibold block">
-            Accepted Payment Methods
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 text-xs">
+          <label className="space-y-1">
+            <span className="font-medium text-burgundy/80">Snow Intensity</span>
+            <select
+              disabled={!canWrite}
+              value={snowIntensity}
+              onChange={(e) =>
+                setSnowIntensity(e.target.value as SnowIntensity)
+              }
+              className="w-full rounded-lg border border-burgundy/20 px-3 py-2"
+            >
+              <option value="gentle">Gentle</option>
+              <option value="festive">Festive</option>
+              <option value="blizzard">Blizzard</option>
+            </select>
           </label>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {ALL_PAYMENT_METHODS.map((pm) => {
-              const isEnabled = enabledPaymentMethods.includes(pm.value);
 
+          <label className="space-y-1">
+            <span className="font-medium text-burgundy/80">
+              Default Currency
+            </span>
+            <select
+              disabled={!canWrite}
+              value={defaultCurrency}
+              onChange={(e) =>
+                setDefaultCurrency(e.target.value as CurrencyCode)
+              }
+              className="w-full rounded-lg border border-burgundy/20 px-3 py-2"
+            >
+              <option value="USD">USD</option>
+              <option value="LKR">LKR</option>
+            </select>
+          </label>
+
+          <label className="space-y-1">
+            <span className="font-medium text-burgundy/80">
+              Exchange Rate (1 USD → LKR)
+            </span>
+            <input
+              type="number"
+              min="1"
+              step="1"
+              disabled={!canWrite}
+              value={exchangeRateLKR}
+              onChange={(e) => setExchangeRateLKR(Number(e.target.value) || 1)}
+              className="w-full rounded-lg border border-burgundy/20 px-3 py-2"
+            />
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-xs">
+          <label className="space-y-1">
+            <span className="font-medium text-burgundy/80">
+              Holiday Banner Text
+            </span>
+            <input
+              type="text"
+              maxLength={500}
+              disabled={!canWrite}
+              value={holidayBannerText}
+              onChange={(e) => setHolidayBannerText(e.target.value)}
+              className="w-full rounded-lg border border-burgundy/20 px-3 py-2"
+            />
+          </label>
+
+          <label className="space-y-1">
+            <span className="font-medium text-burgundy/80">
+              Free Shipping Threshold (USD)
+            </span>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              disabled={!canWrite}
+              value={shippingThresholdUSD}
+              onChange={(e) =>
+                setShippingThresholdUSD(Number(e.target.value) || 0)
+              }
+              className="w-full rounded-lg border border-burgundy/20 px-3 py-2"
+            />
+          </label>
+        </div>
+
+        <div className="space-y-2 text-xs">
+          <p className="font-medium text-burgundy/80">
+            Enabled Payment Methods (at least 1 required)
+          </p>
+          <div className="flex flex-wrap gap-4">
+            {ALL_PAYMENT_METHODS.map((method) => {
+              const checked = enabledPaymentMethods.includes(method);
+              const isLastChecked =
+                checked && enabledPaymentMethods.length === 1;
               return (
-                <button
-                  key={pm.value}
-                  type="button"
-                  onClick={() => handleTogglePaymentMethod(pm.value)}
-                  className={`text-left p-4 rounded-2xl border transition flex items-start justify-between gap-3 ${
-                    isEnabled
-                      ? "bg-blush-50 border-burgundy/35 text-burgundy shadow-sm"
-                      : "bg-blush-50/40 border-burgundy/10 text-burgundy/55"
-                  }`}
+                <label
+                  key={method}
+                  className="flex items-center gap-2 text-xs"
                 >
-                  <div>
-                    <p className="text-sm font-semibold">{pm.label}</p>
-                    <p className="text-[11px] mt-0.5 opacity-80">{pm.desc}</p>
-                  </div>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wider font-semibold shrink-0 ${
-                      isEnabled
-                        ? "bg-burgundy text-blush-100"
-                        : "bg-burgundy/10 text-burgundy/60"
-                    }`}
-                  >
-                    {isEnabled ? "ON" : "OFF"}
-                  </span>
-                </button>
+                  <input
+                    type="checkbox"
+                    disabled={!canWrite || isLastChecked}
+                    checked={checked}
+                    onChange={() => togglePaymentMethod(method)}
+                    className="h-4 w-4 accent-burgundy disabled:opacity-50"
+                  />
+                  <span>{method}</span>
+                </label>
               );
             })}
           </div>
         </div>
 
-        {/* Configured Bank Accounts List */}
-        <div className="space-y-3 pt-2 border-t border-burgundy/10">
-          <label className="text-xs uppercase tracking-[0.2em] text-burgundy/75 font-semibold block">
-            Bank Transfer Accounts ({bankAccounts.length})
-          </label>
-
-          {bankAccounts.length === 0 ? (
-            <div className="p-6 rounded-2xl bg-blush-50 border border-burgundy/10 text-center text-xs text-burgundy/70">
-              No bank accounts configured yet. Click &quot;Add Bank Account&quot;
-              above to add one.
+        {/* Hero Banner Slides */}
+        <div className="space-y-3 border-t border-burgundy/10 pt-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-serif text-lg text-burgundy">
+                Hero Banner Slides
+              </h3>
+              <p className="text-[11px] text-burgundy/60">
+                Up to 10 slides. Upload images via the uploader; optional links
+                must start with &quot;/&quot;.
+              </p>
             </div>
+            {canWrite ? (
+              <button
+                type="button"
+                disabled={heroSlides.length >= 10}
+                onClick={handleAddSlide}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-burgundy/20 bg-blush-50 px-3 py-1.5 text-xs font-medium text-burgundy hover:bg-blush-100 disabled:opacity-50"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Slide ({heroSlides.length}/10)
+              </button>
+            ) : null}
+          </div>
+
+          {heroSlides.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-burgundy/20 p-4 text-center text-xs text-burgundy/60">
+              No custom hero slides configured. The storefront will use the 3
+              default slides.
+            </p>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {bankAccounts.map((bank) => (
+            <div className="space-y-3">
+              {heroSlides.map((slide, idx) => (
                 <div
-                  key={bank.id}
-                  className="p-4 sm:p-5 rounded-2xl bg-blush-50 border border-burgundy/15 flex flex-col justify-between gap-4"
+                  key={slide.id}
+                  className="space-y-3 rounded-xl border border-burgundy/15 bg-blush-50/40 p-4"
                 >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-serif text-xl text-burgundy">
-                        {bank.bankName}
-                      </h3>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          updateBankAccount(bank.id, { active: !bank.active });
-                          showToast(
-                            bank.active
-                              ? `${bank.bankName} hidden from checkout`
-                              : `${bank.bankName} activated for checkout`
-                          );
-                        }}
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] uppercase tracking-wider font-semibold transition ${
-                          bank.active
-                            ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                            : "bg-burgundy/10 text-burgundy/60"
-                        }`}
-                      >
-                        {bank.active ? "Active" : "Hidden"}
-                      </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-burgundy">
+                      Slide {idx + 1}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <label className="flex items-center gap-1.5 text-[11px] text-burgundy/80">
+                        <input
+                          type="checkbox"
+                          disabled={!canWrite}
+                          checked={slide.active}
+                          onChange={(e) =>
+                            handleUpdateSlide(slide.id, {
+                              active: e.target.checked,
+                            })
+                          }
+                          className="h-3.5 w-3.5 accent-burgundy"
+                        />
+                        <span>Active</span>
+                      </label>
+                      {canWrite ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => handleMoveSlide(idx, -1)}
+                            aria-label="Move slide up"
+                            className="rounded-md border border-burgundy/15 bg-white p-1 text-burgundy hover:bg-blush-100 disabled:opacity-40"
+                          >
+                            <ArrowUp className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === heroSlides.length - 1}
+                            onClick={() => handleMoveSlide(idx, 1)}
+                            aria-label="Move slide down"
+                            className="rounded-md border border-burgundy/15 bg-white p-1 text-burgundy hover:bg-blush-100 disabled:opacity-40"
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSlide(slide.id)}
+                            aria-label="Delete slide"
+                            className="rounded-md p-1 text-red-600/80 hover:bg-red-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      ) : null}
                     </div>
-                    <p className="text-xs text-burgundy/75">
-                      Account Name:{" "}
-                      <strong className="text-burgundy">
-                        {bank.accountName}
-                      </strong>
-                    </p>
-                    <p className="text-xs text-burgundy/75">
-                      Account No:{" "}
-                      <strong className="text-burgundy font-semibold">
-                        {bank.accountNumber}
-                      </strong>{" "}
-                      &bull; Branch:{" "}
-                      <strong className="text-burgundy">{bank.branch}</strong>
-                    </p>
-                    {bank.notes && (
-                      <p className="text-[11px] text-burgundy/65 italic pt-1">
-                        {bank.notes}
-                      </p>
-                    )}
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-burgundy/10">
-                    <button
-                      type="button"
-                      onClick={() => openEditBankModal(bank)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-blush-100/70 border border-burgundy/15 text-xs font-medium text-burgundy hover:bg-burgundy hover:text-blush-100 transition"
-                    >
-                      <Pencil className="w-3 h-3" />
-                      <span>Edit</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        deleteBankAccount(bank.id);
-                        showToast(`Removed ${bank.bankName} account`);
-                      }}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-blush-100/70 border border-burgundy/15 text-xs font-medium text-burgundy/80 hover:bg-burgundy hover:text-blush-100 transition"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                      <span>Delete</span>
-                    </button>
+                  <ImageUploader
+                    label="Slide Image"
+                    value={slide.image}
+                    disabled={!canWrite}
+                    onUploadingChange={handleUploadingChange}
+                    onChange={(url) =>
+                      handleUpdateSlide(slide.id, { image: url })
+                    }
+                  />
+
+                  <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+                    <input
+                      type="text"
+                      required
+                      disabled={!canWrite}
+                      value={slide.alt}
+                      onChange={(e) =>
+                        handleUpdateSlide(slide.id, { alt: e.target.value })
+                      }
+                      placeholder="Alt text (e.g. Woman in blush silk dress)"
+                      className="rounded-lg border border-burgundy/20 bg-white px-3 py-2 disabled:opacity-60"
+                    />
+                    <input
+                      type="text"
+                      disabled={!canWrite}
+                      value={slide.link ?? ""}
+                      onChange={(e) =>
+                        handleUpdateSlide(slide.id, { link: e.target.value })
+                      }
+                      placeholder="Optional link (e.g. /customer/new-arrivals)"
+                      className="rounded-lg border border-burgundy/20 bg-white px-3 py-2 disabled:opacity-60"
+                    />
                   </div>
                 </div>
               ))}
             </div>
           )}
         </div>
-      </div>
 
-      {/* Christmas Season Snowfall Theme Card */}
-      <div className="rounded-3xl overflow-hidden border border-burgundy/15 bg-blush-100/60 shadow-sm">
-        <div className="relative p-6 sm:p-8 bg-gradient-to-br from-burgundy via-burgundy-dark to-[#2A070C] text-blush-100 overflow-hidden">
-          <div className="pointer-events-none absolute -top-12 -right-12 w-48 h-48 rounded-full bg-[#E6C88A]/10 blur-xl" />
-          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-            <div className="space-y-2 max-w-xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blush-100/15 border border-[#E6C88A]/30 text-[10px] uppercase tracking-[0.24em] text-[#E6C88A]">
-                <Snowflake className="w-3.5 h-3.5" />
-                <span>Christmas Season Edition</span>
-              </div>
-              <h2 className="font-serif text-3xl sm:text-4xl text-blush-50">
-                Luxury Snowfall Theme
-              </h2>
-              <p className="text-xs sm:text-sm text-blush-100/80 font-light leading-relaxed">
-                Adds falling pearl-white &amp; champagne-gold snowflakes across
-                the customer storefront along with an optional festive holiday
-                ribbon banner.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-4 shrink-0">
-              <span className="text-xs uppercase tracking-widest font-semibold text-blush-200">
-                {appSettings.christmasThemeEnabled ? "ON" : "OFF"}
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={appSettings.christmasThemeEnabled}
-                aria-label="Toggle Christmas Snowfall Theme"
-                onClick={handleToggleChristmas}
-                className={`relative inline-flex h-9 w-16 items-center rounded-full transition-colors duration-300 ${
-                  appSettings.christmasThemeEnabled
-                    ? "bg-[#E6C88A]"
-                    : "bg-blush-100/25"
-                }`}
-              >
-                <span
-                  className={`inline-block h-7 w-7 transform rounded-full bg-burgundy shadow-md transition-transform duration-300 ${
-                    appSettings.christmasThemeEnabled
-                      ? "translate-x-8"
-                      : "translate-x-1"
-                  }`}
-                />
-              </button>
-            </div>
+        {canWrite ? (
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={updateSettingsMutation.isPending || uploadingCount > 0}
+              className="rounded-xl bg-burgundy px-5 py-2.5 text-xs font-medium text-blush-100 disabled:opacity-50"
+            >
+              {uploadingCount > 0
+                ? "Uploading image..."
+                : updateSettingsMutation.isPending
+                  ? "Saving..."
+                  : "Save Settings"}
+            </button>
           </div>
-        </div>
+        ) : null}
+      </form>
 
-        <div className="p-6 sm:p-8 space-y-6 bg-blush-50/80">
-          <div className="space-y-3">
-            <label className="text-xs uppercase tracking-[0.2em] text-burgundy/75 font-semibold block">
-              Snowfall Intensity
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {INTENSITY_OPTIONS.map((opt) => {
-                const isSelected = appSettings.snowIntensity === opt.value;
+      {/* Bank Accounts */}
+      <div className="space-y-4 rounded-2xl border border-burgundy/10 bg-white/85 p-6 shadow-sm">
+        <h2 className="font-serif text-xl text-burgundy">Bank Accounts</h2>
+        <AdminErrorInline error={bankQuery.error || bankError} />
 
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => {
-                      updateAppSettings({ snowIntensity: opt.value });
-                      showToast(`Snowfall intensity set to ${opt.label}`);
-                    }}
-                    className={`text-left p-4 rounded-2xl border transition ${
-                      isSelected
-                        ? "bg-burgundy text-blush-100 border-burgundy shadow-sm"
-                        : "bg-blush-100/60 text-burgundy border-burgundy/15 hover:border-burgundy/40"
-                    }`}
-                  >
-                    <p className="font-serif text-lg">{opt.label}</p>
-                    <p
-                      className={`text-xs mt-0.5 ${
-                        isSelected ? "text-blush-200/80" : "text-burgundy/65"
+        <div className="space-y-2">
+          {bankAccounts.length === 0 ? (
+            <p className="text-xs text-burgundy/60">No bank accounts added.</p>
+          ) : (
+            bankAccounts.map((acc) => (
+              <div
+                key={acc.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-burgundy/10 p-3 text-xs"
+              >
+                <div>
+                  <p className="font-semibold text-burgundy">
+                    {acc.bankName} — {acc.branch}
+                  </p>
+                  <p className="text-burgundy/75">
+                    {acc.accountName} • {acc.accountNumber}
+                  </p>
+                  {acc.notes ? (
+                    <p className="text-[11px] text-burgundy/55">{acc.notes}</p>
+                  ) : null}
+                </div>
+                {canWrite ? (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleBankActive(acc)}
+                      className={`rounded-full px-3 py-1 text-[10px] font-semibold ${
+                        acc.active
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-neutral-200 text-neutral-700"
                       }`}
                     >
-                      {opt.desc}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="pt-4 border-t border-burgundy/10 space-y-4">
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-sm font-medium text-burgundy">
-                  Holiday Announcement Ribbon
-                </p>
-                <p className="text-xs text-burgundy/65">
-                  Displays a festive top bar above the storefront navbar when
-                  Christmas theme is ON.
-                </p>
+                      {acc.active ? "Active" : "Inactive"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteBank(acc)}
+                      className="rounded-lg p-1.5 text-red-600/80 hover:bg-red-50"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ) : null}
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={appSettings.showHolidayBanner}
-                onClick={() =>
-                  updateAppSettings({
-                    showHolidayBanner: !appSettings.showHolidayBanner,
-                  })
-                }
-                className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors ${
-                  appSettings.showHolidayBanner
-                    ? "bg-burgundy"
-                    : "bg-burgundy/20"
-                }`}
-              >
-                <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-blush-50 transition-transform ${
-                    appSettings.showHolidayBanner
-                      ? "translate-x-6"
-                      : "translate-x-1"
-                  }`}
-                />
-              </button>
-            </div>
-
-            <div>
-              <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1.5">
-                Holiday Banner Message
-              </label>
-              <input
-                type="text"
-                value={appSettings.holidayBannerText}
-                onChange={(e) =>
-                  updateAppSettings({ holidayBannerText: e.target.value })
-                }
-                className="w-full px-4 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Storefront General Preferences */}
-      <div className="p-6 sm:p-7 rounded-3xl bg-blush-100/50 border border-burgundy/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-full bg-blush-50 flex items-center justify-center text-burgundy shrink-0">
-            <Sparkles className="w-4 h-4" />
-          </div>
-          <div>
-            <h3 className="font-serif text-xl text-burgundy">
-              Default Storefront Currency
-            </h3>
-            <p className="text-xs text-burgundy/70">
-              Switch between USD ($) and Sri Lankan Rupees (LKR).
-            </p>
-          </div>
+            ))
+          )}
         </div>
 
-        <button
-          type="button"
-          onClick={toggleCurrency}
-          className="px-5 py-2.5 rounded-full bg-burgundy text-blush-100 text-xs uppercase tracking-[0.18em] font-medium hover:bg-burgundy-dark transition shrink-0"
-        >
-          Current: {currency === "USD" ? "USD ($)" : "LKR (Rs)"}
-        </button>
-      </div>
-
-      {/* Add / Edit Bank Account Modal */}
-      {isBankModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div
-            onClick={() => setIsBankModalOpen(false)}
-            className="absolute inset-0 bg-burgundy/40 backdrop-blur-sm"
-          />
+        {canWrite ? (
           <form
-            onSubmit={handleBankSubmit}
-            className="relative z-10 w-full sm:max-w-lg bg-blush-50 rounded-t-3xl sm:rounded-3xl p-6 sm:p-8 shadow-2xl border border-burgundy/15 space-y-4 max-h-[90dvh] overflow-y-auto"
+            onSubmit={handleCreateBank}
+            className="grid grid-cols-1 gap-3 border-t border-burgundy/10 pt-4 text-xs sm:grid-cols-2"
           >
-            <div className="flex items-center justify-between">
-              <h2 className="font-serif text-2xl text-burgundy">
-                {editingBank ? "Edit Bank Account" : "Add Bank Account"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setIsBankModalOpen(false)}
-                className="p-2 rounded-full hover:bg-burgundy/10 text-burgundy"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div>
-                <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1">
-                  Bank Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={bankName}
-                  onChange={(e) => setBankName(e.target.value)}
-                  placeholder="e.g. Commercial Bank"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1">
-                  Branch
-                </label>
-                <input
-                  type="text"
-                  value={branch}
-                  onChange={(e) => setBranch(e.target.value)}
-                  placeholder="e.g. Cinnamon Gardens"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1">
-                Account Holder Name
-              </label>
-              <input
-                type="text"
-                required
-                value={accountName}
-                onChange={(e) => setAccountName(e.target.value)}
-                placeholder="Oleeviya Clothing (Pvt) Ltd"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
-              />
-            </div>
-
-            <div>
-              <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1">
-                Account Number
-              </label>
-              <input
-                type="text"
-                required
-                value={accountNumber}
-                onChange={(e) => setAccountNumber(e.target.value)}
-                placeholder="8004 2190 44"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
-              />
-            </div>
-
-            <div>
-              <label className="text-[11px] uppercase tracking-widest text-burgundy/75 block mb-1">
-                Transfer Instructions / Note (Optional)
-              </label>
-              <textarea
-                rows={2}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Please include your Order ID or full name as reference."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-blush-100/60 border border-burgundy/20 text-sm text-burgundy focus:outline-none focus:border-burgundy"
-              />
-            </div>
-
-            <label className="flex items-center gap-2.5 text-sm text-burgundy cursor-pointer">
-              <input
-                type="checkbox"
-                checked={active}
-                onChange={(e) => setActive(e.target.checked)}
-                className="rounded border-burgundy/30"
-              />
-              <span>Show this bank account on customer checkout</span>
-            </label>
-
-            <div className="flex justify-end gap-3 pt-3">
-              <button
-                type="button"
-                onClick={() => setIsBankModalOpen(false)}
-                className="px-5 py-2.5 rounded-full border border-burgundy/25 text-xs uppercase tracking-widest text-burgundy"
-              >
-                Cancel
-              </button>
+            <input
+              type="text"
+              required
+              value={bankName}
+              onChange={(e) => setBankName(e.target.value)}
+              placeholder="Bank Name"
+              className="rounded-lg border border-burgundy/20 px-3 py-2"
+            />
+            <input
+              type="text"
+              required
+              value={branch}
+              onChange={(e) => setBranch(e.target.value)}
+              placeholder="Branch"
+              className="rounded-lg border border-burgundy/20 px-3 py-2"
+            />
+            <input
+              type="text"
+              required
+              value={accountName}
+              onChange={(e) => setAccountName(e.target.value)}
+              placeholder="Account Name"
+              className="rounded-lg border border-burgundy/20 px-3 py-2"
+            />
+            <input
+              type="text"
+              required
+              value={accountNumber}
+              onChange={(e) => setAccountNumber(e.target.value)}
+              placeholder="Account Number"
+              className="rounded-lg border border-burgundy/20 px-3 py-2"
+            />
+            <input
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Notes (optional)"
+              className="rounded-lg border border-burgundy/20 px-3 py-2 sm:col-span-2"
+            />
+            <div className="sm:col-span-2 flex justify-end">
               <button
                 type="submit"
-                className="px-6 py-2.5 rounded-full bg-burgundy text-blush-100 text-xs uppercase tracking-widest font-medium hover:bg-burgundy-dark transition"
+                disabled={createBankMutation.isPending}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-burgundy px-4 py-2 font-medium text-blush-100 disabled:opacity-50"
               >
-                {editingBank ? "Save Changes" : "Add Account"}
+                <Plus className="h-3.5 w-3.5" />
+                Add Bank Account
               </button>
             </div>
           </form>
-        </div>
-      )}
+        ) : null}
+      </div>
     </div>
   );
 }
